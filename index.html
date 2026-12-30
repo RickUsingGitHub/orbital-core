@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Orbital Core Studio</title>
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
+  <link rel="stylesheet" href="./css/style.css" />
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three.module.js" } }
+  </script>
+</head>
+<body>
+  <div id="studio">
+    <main id="stage">
+      <div id="viewport"></div>
+
+      <div id="loader">
+        <div class="loader-card">
+          <div class="loader-ring"></div>
+          <div class="loader-title">Loading Orbital Core</div>
+          <div class="loader-sub" id="loader-status">Starting 3D engine…</div>
+        </div>
+      </div>
+
+      <div class="stage-top">
+        <header class="brand-badge"
+          data-tip-title="Orbital Core"
+          data-tip="Design a 60-state icosahedral 3D spherical rotation maze with a glue-free snap-fit sphere.">
+          <img src="./assets/favicon.svg" alt="" width="24" height="24" />
+          <div class="brand-text">
+            <div class="brand-name">ORBITAL CORE <span class="brand-ver" id="brand-ver">v1.0.0</span></div>
+            <div class="brand-sub">3D Sphere Puzzle Studio</div>
+          </div>
+        </header>
+
+        <nav class="hud-bar top-hud" aria-label="Viewport controls">
+          <div class="seg-group" id="view-pills">
+            <button type="button" class="pill active" data-view="assembled"
+              data-tip-title="Assembled" data-tip="Shows the copper orb tumbling inside its cradle cup.">Assembled</button>
+            <button type="button" class="pill" data-view="split"
+              data-tip-title="Split Orb" data-tip="Separates the two sphere halves so you can inspect the glue-free Snap Clip.">Split Orb</button>
+            <button type="button" class="pill" data-view="plate"
+              data-tip-title="Print Plate" data-tip="All 4 parts flat on the print bed, ready to slice.">Print Plate</button>
+            <button type="button" class="pill" data-view="orb"
+              data-tip-title="Orb Only" data-tip="Inspect the carved grooves and Lock Arrow on the sphere.">Orb Only</button>
+            <button type="button" class="pill" data-view="cup"
+              data-tip-title="Cup Only" data-tip="Inspect the cradle cup and its two inward-pointing pins.">Cup Only</button>
+          </div>
+          <div class="hud-sep"></div>
+          <div class="toggle-group">
+            <button type="button" class="chip" id="btn-xray"
+              data-tip-title="X-Ray" data-tip="Turns the cup shell see-through while keeping both 3D pins solid and showing the carved paths.">X-Ray</button>
+            <button type="button" class="chip active" id="btn-edges"
+              data-tip-title="Edges" data-tip="Toggles crisp outline edges on the 3D model.">Edges</button>
+            <button type="button" class="chip" id="btn-fit"
+              data-tip-title="Fit Camera (F)" data-tip="Re-centers the puzzle in view. Shortcut: F.">Fit</button>
+            <button type="button" class="chip help-btn" id="btn-help" aria-label="Help and Nerd Info"
+              data-tip-title="Help &amp; Nerd Info (?)" data-tip="Glue-free assembly, print tips, and the A₅ group math behind the puzzle.">?</button>
+          </div>
+        </nav>
+      </div>
+
+      <div class="stage-bottom">
+        <div class="telemetry" id="telemetry">
+          <span class="t-badge neutral" id="tel-level"
+            data-tip-title="Move Summary" data-tip="LVL = total moves. S = 72° spins around Pin B, T = 72° tilts around Pin S.">LVL —</span>
+          <span class="t-badge pass" id="tel-lock"
+            data-tip-title="Vertical Lock" data-tip="The orb stays trapped in the cup until both pins line up with the exit chute.">Z-LOCK ✓</span>
+          <span class="t-badge pass" id="tel-overhang"
+            data-tip-title="Cup &amp; Clip Overhang" data-tip="Cup and Snap Clip stay ≤ 44.5° with zero supports.">CUP/CLIP ≤ 44.5°</span>
+          <span class="t-badge pass" id="tel-islands"
+            data-tip-title="Print Safety" data-tip="0 means nothing floats in mid-air across all 4 parts.">0 ISLANDS</span>
+          <span class="t-badge pass" id="tel-coll"
+            data-tip-title="3D Rotation Clearance" data-tip="0.000 means the orb tumbles through every 72° step with zero clipping.">0.000 COLL</span>
+        </div>
+
+        <div class="hud-bar bottom-hud">
+          <button type="button" class="play-btn" id="btn-play" aria-label="Animate solve"
+            data-tip-title="Play Solution (Space)" data-tip="Animates every 72° spin and tilt plus the final lift-out with X-Ray on.">
+            <span id="play-icon">▶</span>
+          </button>
+          <div class="speed-pills" id="speed-pills">
+            <button type="button" class="spd" data-speed="0.5" data-tip-title="Half Speed" data-tip="Plays slowly.">0.5×</button>
+            <button type="button" class="spd active" data-speed="1" data-tip-title="Normal Speed" data-tip="Standard speed.">1×</button>
+            <button type="button" class="spd" data-speed="2" data-tip-title="Double Speed" data-tip="Plays twice as fast.">2×</button>
+          </div>
+          <div class="scrubber-wrap" data-tip-title="Solution Scrubber" data-tip="Drag to tumble the orb step by step to the exit chute.">
+            <div class="scrubber-meta">
+              <span id="step-label">Start · Step 0 / 20</span>
+              <span id="step-dir" class="dir-tag" data-tip-title="Move Type" data-tip="SPIN = 72° twist around deep Pin B. TILT = 72° roll around rim Pin S.">START</span>
+            </div>
+            <input type="range" id="step-slider" min="0" max="20" step="0.02" value="0" aria-label="Solve step scrubber" />
+          </div>
+        </div>
+      </div>
+
+      <div id="toast" role="status" aria-live="polite"></div>
+    </main>
+
+    <aside id="drawer">
+      <div class="drawer-tabs" role="tablist">
+        <button type="button" class="tab active" data-tab="design" role="tab"
+          data-tip-title="Design" data-tip="Pick a preset, evolve a new spherical maze, and tune orb size.">Design</button>
+        <button type="button" class="tab" data-tab="print" role="tab"
+          data-tip-title="Fit &amp; Print" data-tip="Tune the glue-free Snap Clip fit and review all 4 parts.">Fit &amp; Print</button>
+        <button type="button" class="tab" data-tab="map" role="tab"
+          data-tip-title="Map &amp; Solution" data-tip="See the icosahedral map or reveal the move list.">Map &amp; Solution</button>
+      </div>
+
+      <div class="drawer-body">
+        <!-- TAB 1: DESIGN -->
+        <section class="tab-panel active" id="panel-design">
+          <div class="field-label">Presets</div>
+          <div class="preset-grid" id="preset-grid"></div>
+
+          <div class="card">
+            <div class="card-row">
+              <div class="seed-box" data-tip-title="Seed" data-tip="A number that reproduces this exact spherical maze every time.">
+                <label class="field-label" for="inp-seed">Seed</label>
+                <input type="number" id="inp-seed" min="0" max="999999999" value="2026" />
+              </div>
+              <button type="button" class="btn-copper" id="btn-evolve"
+                data-tip-title="Evolve New" data-tip="Generates a fresh maze. If Min LVL is set, retries automatically until it hits your target.">
+                <span id="btn-evolve-label">↻ Evolve New</span>
+              </button>
+            </div>
+            <div class="min-lvl-wrap"
+              data-tip-title="Min LVL" data-tip="Keeps trying seeds until a maze hits at least this many moves.">
+              <div class="sl-head">
+                <span>Evolve Min LVL</span>
+                <strong id="val-minLevel" class="min-lvl-val off">Off (any)</strong>
+              </div>
+              <input type="range" id="inp-minLevel" min="5" max="26" step="1" value="5" aria-label="Minimum level target" />
+              <div class="max-lvl-note" id="max-lvl-note"
+                data-tip-title="Expected Range" data-tip="Typical and rare max moves measured for the selected mode."></div>
+            </div>
+            <div class="build-meta" id="build-meta">Ready</div>
+          </div>
+
+          <div class="card">
+            <div class="field-label" data-tip-title="Junction Mode" data-tip="Labyrinth allows 4-way hubs on the orb for much deeper paths.">Maze Complexity</div>
+            <div class="mode-pills" id="mode-pills">
+              <button type="button" class="active" data-mode="classic"
+                data-tip-title="Classic" data-tip="Max 3 grooves per node — cleaner walls, ~19–23 moves.">Classic (deg ≤ 3)</button>
+              <button type="button" data-mode="labyrinth"
+                data-tip-title="Labyrinth" data-tip="Max 4 grooves per node — tangled loops, ~28–39+ moves.">Labyrinth (deg ≤ 4)</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="slider-row" data-tip-title="Orb Diameter" data-tip="Outer diameter of the rolling sphere. 48 mm feels great in the hand.">
+              <div class="sl-head"><span>Orb Diameter</span><strong id="val-orbDia">48.0 mm</strong></div>
+              <input type="range" id="inp-orbDia" min="44.0" max="56.0" step="1.0" value="48.0" />
+            </div>
+            <div class="slider-row" data-tip-title="Pin Clearance" data-tip="Running gap around the pins inside the grooves. 0.30 mm glides smoothly on most printers.">
+              <div class="sl-head"><span>Pin Clearance</span><strong id="val-clearance">0.30 mm</strong></div>
+              <input type="range" id="inp-clearance" min="0.22" max="0.38" step="0.02" value="0.30" />
+            </div>
+          </div>
+
+          <div class="hint-card">
+            <strong>How to set up &amp; solve:</strong> Drop the snapped orb into the cup at the
+            <b>Exit Chute</b>, then roll it until the carved <b>arrow</b> points straight at the
+            cup's rim notch — that's <b>Fully Locked</b>! Solve blind with 72° spins &amp; tilts until it lifts free.
+          </div>
+        </section>
+
+        <!-- TAB 2: FIT & PRINT -->
+        <section class="tab-panel" id="panel-print">
+          <div class="card">
+            <div class="slider-row" data-tip-title="Snap Clip Fit" data-tip="Socket clearance for the glue-free Snap Clip. Smaller = tighter press-click; larger = easier assembly.">
+              <div class="sl-head"><span>Snap Clip Fit</span><strong id="val-clipFit">0.18 mm</strong></div>
+              <input type="range" id="inp-clipFit" min="0.10" max="0.28" step="0.02" value="0.18" />
+            </div>
+            <div class="mini-note" id="size-note">Orb Ø — · Cup Ø —</div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">4-Part Print Check</div>
+            <table class="audit-table">
+              <thead><tr><th>Metric</th><th>Cup</th><th>North</th><th>South</th><th>Clip</th></tr></thead>
+              <tbody id="audit-tbody"></tbody>
+            </table>
+            <div class="audit-summary" id="audit-summary"
+              data-tip-title="Collision &amp; Bed Fit" data-tip="Confirms zero clipping across every 72° rotation and checks bed fit."></div>
+          </div>
+
+          <div class="hint-card">
+            <strong>Glue-Free Snap Assembly:</strong><br/>
+            1. Push the flat <b>Snap Clip</b> into the South Dome's keyed slot until it clicks.<br/>
+            2. Line up the North Dome (keyed <code>1.2 mm</code> off-center so it only fits the right way) and press straight together.<br/>
+            <b>Print Tips:</b> Supports <b>OFF</b>, <b>0.16 mm</b> layers, <b>3–4 walls</b>, <b>15% gyroid</b> (Clip 100% solid). Tiny <code>2.8 mm</code> groove lips on the orb bridge cleanly without supports.
+          </div>
+        </section>
+
+        <!-- TAB 3: MAP & SOLUTION -->
+        <section class="tab-panel" id="panel-map">
+          <div class="field-label">Icosahedral Sphere Map</div>
+          <div class="map-frame">
+            <canvas id="sphere-canvas" width="640" height="480"
+              data-tip-title="Sphere Map" data-tip="12 icosahedral nodes projected flat. Pink = Wide (spin &amp; tilt), Teal = Narrow (spin only), Green dashed = Start, Gold/Cyan = Exit."></canvas>
+            <div class="map-legend">
+              <span><i style="background:#F472B6"></i>Wide Arc</span>
+              <span><i style="background:#2DD4BF"></i>Narrow Arc</span>
+              <span><i style="background:#3DD68C"></i>Start (Locked)</span>
+              <span><i style="background:#F5BE58"></i>Exit Chute</span>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="inline-row">
+              <span class="card-title" style="margin:0;">Solution Sequence</span>
+              <button type="button" class="btn-ghost" id="btn-spoiler"
+                data-tip-title="Spoiler Toggle" data-tip="Show or hide the step-by-step moves.">Reveal Spoiler</button>
+            </div>
+            <div id="spoiler-box" class="spoiler hidden">
+              <div class="sp-label">Escape / Solve</div>
+              <div class="sp-moves" id="moves-fwd"></div>
+              <div class="sp-label" style="margin-top:8px;">Lock / Setup</div>
+              <div class="sp-moves rev" id="moves-rev"></div>
+            </div>
+            <div id="spoiler-veil" class="spoiler-veil">
+              Hidden by default so you can solve it blind.
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <footer class="drawer-footer">
+        <button type="button" class="btn-primary-export" id="btn-exp-3mf"
+          data-tip-title="Export 3MF Plate" data-tip="All 4 parts on one plate in 2 colors for Bambu, Orca, or PrusaSlicer.">Export 3MF Plate (All 4 Parts)</button>
+        <div class="export-row">
+          <button type="button" class="btn-exp" id="btn-exp-cup" data-tip-title="Cup STL" data-tip="Downloads the cradle cup.">Cup</button>
+          <button type="button" class="btn-exp" id="btn-exp-north" data-tip-title="North Dome STL" data-tip="Downloads the upper orb hemisphere.">North</button>
+          <button type="button" class="btn-exp" id="btn-exp-south" data-tip-title="South Dome STL" data-tip="Downloads the lower orb hemisphere.">South</button>
+          <button type="button" class="btn-exp" id="btn-exp-clip" data-tip-title="Snap Clip STL" data-tip="Downloads the flat-printed glue-free Snap Clip.">Clip</button>
+          <button type="button" class="btn-exp" id="btn-exp-plate" data-tip-title="Plate STL" data-tip="All 4 parts combined in one STL.">Plate</button>
+        </div>
+        <div class="export-row">
+          <button type="button" class="btn-exp" id="btn-exp-card" data-tip-title="Solution Card" data-tip="Printable fold-up card with assembly instructions &amp; hidden solution.">Solution Card</button>
+          <button type="button" class="btn-exp" id="btn-share" data-tip-title="Share Link" data-tip="Copies a link reproducing this exact orb.">Share Link</button>
+          <button type="button" class="btn-exp" id="btn-save" data-tip-title="Save JSON" data-tip="Saves a backup file of this orb.">Save JSON</button>
+          <button type="button" class="btn-exp" id="btn-load" data-tip-title="Load" data-tip="Opens a saved .ocore backup file.">Load</button>
+        </div>
+        <input type="file" id="file-load" accept=".ocore,.json" hidden />
+      </footer>
+    </aside>
+  </div>
+
+  <!-- Help & Nerd Info Modal -->
+  <div id="help-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="help-modal-title" hidden>
+    <div class="modal-card">
+      <div class="modal-head">
+        <div class="modal-title-row">
+          <h2 id="help-modal-title">Orbital Core Guide <span class="modal-ver" id="modal-ver">v1.0.0</span></h2>
+          <div class="seg-mini modal-tabs" role="tablist">
+            <button type="button" class="active" data-htab="quick" role="tab">Quick Help</button>
+            <button type="button" data-htab="nerd" role="tab">Nerd Info</button>
+          </div>
+        </div>
+        <button type="button" class="modal-close" id="btn-help-close" aria-label="Close guide">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="modal-pane active" id="hpane-quick">
+          <div class="nerd-section">
+            <h3>How It Works</h3>
+            <p>A 3D mechanical trackball maze. Inside the slate cradle cup hide two fixed pins — a big pin deep inside and a small pin at the rim. Roll the copper sphere blindly using <b>72° spins and tilts</b> until both pins align with the hidden exit chute and the orb lifts straight out the top.</p>
+          </div>
+          <div class="nerd-section">
+            <h3>Glue-Free Snap Clip Assembly</h3>
+            <ul class="help-list">
+              <li><b>1.</b> Click the flat-printed <b>Snap Clip</b> into the South Dome's keyed slot.</li>
+              <li><b>2.</b> Match the North Dome's keyed slot (<code>1.2 mm</code> off-center — only fits one way!) and press the two halves firmly together until flush.</li>
+              <li><b>3.</b> Drop the orb in at the exit chute and tumble until the carved <b>arrow</b> points at the cup's rim notch (<b>Fully Locked</b>).</li>
+            </ul>
+          </div>
+          <div class="nerd-section">
+            <h3>Controls &amp; Print Tips</h3>
+            <ul class="help-list">
+              <li><b>Space:</b> Play/pause solve animation (auto X-Ray with solid pins). <b>F:</b> Fit camera. <b>?:</b> This guide.</li>
+              <li><b>Supports OFF</b>, <b>0.16 mm</b> layers, <b>3–4 walls</b> (Clip: <b>100% infill</b> for maximum spring strength).</li>
+            </ul>
+          </div>
+        </div>
+        <div class="modal-pane" id="hpane-nerd">
+          <div class="nerd-section">
+            <h3>Live Engineering Snapshot</h3>
+            <div class="nerd-grid" id="nerd-live-stats"></div>
+          </div>
+          <div class="nerd-section">
+            <h3>60-State Icosahedral Rotation Group (A₅)</h3>
+            <p>The puzzle walks on the <b>60 directed adjacent vertex pairs</b> of a regular icosahedron (isomorphic to the alternating group <code>A₅</code>). Because 3D rotations are non-commutative, order matters completely. Zero vertices lie on the <code>z=0</code> equator split plane, keeping the glue-free hemisphere seam completely clean across all pockets.</p>
+          </div>
+          <div class="nerd-section">
+            <h3>ψ = 36° Symmetry-Break Z-Lock &amp; Poka-Yoke Clip</h3>
+            <p>Rotating deep Pin B by <code>ψ = 36°</code> (half of <code>72°</code>) around rim Pin S sets it at <code>43.64°</code> from vertical (Cup stays <code>≤ 44.5°</code> support-free) and forces straight-up lifting at any non-exit orientation to bisect a solid <code>72°</code> wedge. The double-ended split-tine Snap Clip prints flat (<code>0°</code> overhang, lengthwise layer lines along flexible tines) inside an off-center <code>44.5°</code> gable socket, eliminating glue and preventing <code>180°</code> misassembly.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="studio-tip" class="studio-tip" role="tooltip" aria-hidden="true"></div>
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
