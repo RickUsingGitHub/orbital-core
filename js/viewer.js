@@ -2,20 +2,22 @@
  * Orbital Core Studio — Celestial Orrery Three.js PBR Viewport.
  *
  * Views:
- *   - assembled: Orb tumbling smoothly inside the Cup (X-Ray fades only the Cup shell,
- *                keeping Big Pin [brass] & Small Pin [teal] 100% solid opaque + spherical arcs!)
+ *   - assembled: Orb tumbling smoothly inside the 2-part 360° Bayonet Cage
+ *                (X-Ray fades only Cup & Collar shells, keeping brass/teal pins 100% solid opaque!)
+ *   - cage:      Explodes Base Cup and twist-off Bayonet Collar (+55°, +20 mm) to inspect lugs & pins
  *   - split:     Exploded glue-free Snap Clip view (North +14 mm, South -14 mm, Clip centered)
- *   - plate:     All 4 parts flat on the build plate (Cup | North | South | Clip)
+ *   - plate:     All 5 parts flat on the build plate (2 compact rows)
  *   - orb:       Carved Orb with glowing spherical paths on its own
- *   - cup:       Cradle Cup showing the two inward-pointing pins (ψ = 36°)
  */
 
 import * as THREE from "three";
 import { OrbitControls } from "../vendor/OrbitControls.js";
-import { getOrbPoseAtStep } from "./solver.js";
+import { BAYONET_TWIST_DEG, getOrbPoseAtStep } from "./solver.js";
 
-const COLOR_CUP = 0x2E3B4E;
-const EDGE_CUP = 0x5E7A9C;
+const COLOR_CUP = 0x253244;
+const EDGE_CUP = 0x567194;
+const COLOR_COLLAR = 0x3D5675;
+const EDGE_COLLAR = 0x7BA4D1;
 const COLOR_ORB = 0xD88A56;
 const EDGE_ORB = 0x5E3016;
 const COLOR_CLIP = 0x3C6E91;
@@ -204,21 +206,29 @@ export class StudioViewer {
     orbGroup.userData = { parts: [orbBody], arcOv };
     orbGroup.matrixAutoUpdate = false;
 
-    const pinsGroup = new THREE.Group();
+    const cupAsmGroup = new THREE.Group();
+    const cupShellAsm = this._makePart(geomData.cupShellAsm, COLOR_CUP, EDGE_CUP, 0.24);
     const bigPin = this._makePart(geomData.bigPinAsm, 0xF5BE58, 0x7A4E0A, 0.35);
+    cupAsmGroup.add(cupShellAsm);
+    cupAsmGroup.add(bigPin);
+    cupAsmGroup.userData = { parts: [cupShellAsm, bigPin], shell: cupShellAsm };
+
+    const collarAsmGroup = new THREE.Group();
+    const collarShellAsm = this._makePart(geomData.collarShellAsm, COLOR_COLLAR, EDGE_COLLAR, 0.28);
     const smallPin = this._makePart(geomData.smallPinAsm, 0x38E8D0, 0x0B5C52, 0.30);
-    pinsGroup.add(bigPin);
-    pinsGroup.add(smallPin);
-    pinsGroup.userData = { parts: [bigPin, smallPin] };
+    collarAsmGroup.add(collarShellAsm);
+    collarAsmGroup.add(smallPin);
+    collarAsmGroup.userData = { parts: [collarShellAsm, smallPin], shell: collarShellAsm };
 
     this.meshes = {
       cupPrint: this._makePart(geomData.printCup, COLOR_CUP, EDGE_CUP, 0.24),
+      collarPrint: this._makePart(geomData.printCollar, COLOR_COLLAR, EDGE_COLLAR, 0.28),
       northPrint: this._makePart(geomData.printNorth, COLOR_ORB, EDGE_ORB, 0.34),
       southPrint: this._makePart(geomData.printSouth, COLOR_ORB, EDGE_ORB, 0.34),
       clipPrint: this._makePart(geomData.printClip, COLOR_CLIP, EDGE_CLIP, 0.25),
 
-      cupShellAsm: this._makePart(geomData.cupShellAsm, COLOR_CUP, EDGE_CUP, 0.24),
-      pinsAsm: pinsGroup,
+      cupAsmGroup,
+      collarAsmGroup,
       orbAsmGroup: orbGroup,
 
       northAsm: this._makePart(geomData.northAsm, COLOR_ORB, EDGE_ORB, 0.34),
@@ -271,26 +281,39 @@ export class StudioViewer {
 
     const poseOrb = (stepFloat, zBase = zShift) => {
       const pose = getOrbPoseAtStep(this.puzzle, stepFloat);
-      const [ex, ey, ez] = pose.exitVec || [0, 0, pose.liftZ || 0];
       const m4 = new THREE.Matrix4().fromArray(pose.mat);
-      const tr = new THREE.Matrix4().makeTranslation(ex, ey, zBase + ez);
+      const tr = new THREE.Matrix4().makeTranslation(0, 0, zBase);
       ms.orbAsmGroup.matrix.multiplyMatrices(tr, m4);
       ms.orbAsmGroup.matrixWorldNeedsUpdate = true;
+      return pose;
     };
 
     const m = this.viewMode;
     this.bedGroup.visible = m !== "split";
 
     if (m === "assembled") {
-      ms.cupShellAsm.visible = true;
-      ms.cupShellAsm.position.set(0, 0, zShift);
-      setOp(ms.cupShellAsm, this.xray ? 0.14 : 1.0);
-      ms.pinsAsm.visible = true;
-      ms.pinsAsm.position.set(0, 0, zShift);
+      const pose = poseOrb(this.solveStep, zShift);
+      ms.cupAsmGroup.visible = true;
+      ms.cupAsmGroup.position.set(0, 0, zShift);
+      setOp(ms.cupAsmGroup.userData.shell, this.xray ? 0.14 : 1.0);
+
+      ms.collarAsmGroup.visible = true;
+      ms.collarAsmGroup.position.set(0, 0, zShift + (pose.collarLiftZ || 0));
+      ms.collarAsmGroup.rotation.set(0, 0, THREE.MathUtils.degToRad(pose.collarRotDeg || 0));
+      setOp(ms.collarAsmGroup.userData.shell, this.xray ? 0.16 : 1.0);
+
       ms.orbAsmGroup.visible = true;
       ms.orbAsmGroup.userData.arcOv.visible = this.xray;
       setOp(ms.orbAsmGroup.userData.parts[0], this.xray ? 0.78 : 1.0);
-      poseOrb(this.solveStep, zShift);
+    } else if (m === "cage") {
+      ms.cupAsmGroup.visible = true;
+      ms.cupAsmGroup.position.set(0, 0, zShift);
+      setOp(ms.cupAsmGroup.userData.shell, this.xray ? 0.28 : 1.0);
+
+      ms.collarAsmGroup.visible = true;
+      ms.collarAsmGroup.position.set(0, 0, zShift + 20.0);
+      ms.collarAsmGroup.rotation.set(0, 0, THREE.MathUtils.degToRad(BAYONET_TWIST_DEG));
+      setOp(ms.collarAsmGroup.userData.shell, this.xray ? 0.28 : 1.0);
     } else if (m === "split") {
       ms.northAsm.visible = true;
       ms.northAsm.position.set(0, 0, 14.0);
@@ -303,14 +326,17 @@ export class StudioViewer {
       setOp(ms.clipAsm, 1.0);
     } else if (m === "plate") {
       ms.cupPrint.visible = true;
+      ms.collarPrint.visible = true;
       ms.northPrint.visible = true;
       ms.southPrint.visible = true;
       ms.clipPrint.visible = true;
       ms.cupPrint.position.set(...gd.plateOffsets.cup);
+      ms.collarPrint.position.set(...gd.plateOffsets.collar);
       ms.northPrint.position.set(...gd.plateOffsets.north);
       ms.southPrint.position.set(...gd.plateOffsets.south);
       ms.clipPrint.position.set(...gd.plateOffsets.clip);
       setOp(ms.cupPrint, 1.0);
+      setOp(ms.collarPrint, 1.0);
       setOp(ms.northPrint, 1.0);
       setOp(ms.southPrint, 1.0);
       setOp(ms.clipPrint, 1.0);
@@ -319,9 +345,6 @@ export class StudioViewer {
       ms.orbAsmGroup.userData.arcOv.visible = this.xray;
       setOp(ms.orbAsmGroup.userData.parts[0], 1.0);
       poseOrb(this.solveStep, zShift);
-    } else if (m === "cup") {
-      ms.cupPrint.visible = true;
-      setOp(ms.cupPrint, 1.0);
     }
   }
 
@@ -341,9 +364,9 @@ export class StudioViewer {
     this.controls.target.copy(ctr);
     if (resetAngles) {
       let dir;
-      if (this.viewMode === "plate") dir = new THREE.Vector3(0.05, -0.88, 0.96).normalize();
+      if (this.viewMode === "plate") dir = new THREE.Vector3(0.05, -0.78, 1.05).normalize();
       else if (this.viewMode === "split") dir = new THREE.Vector3(0.55, -0.96, 0.58).normalize();
-      else if (this.viewMode === "cup") dir = new THREE.Vector3(0.32, -0.88, 0.85).normalize();
+      else if (this.viewMode === "cage") dir = new THREE.Vector3(0.62, -0.96, 0.58).normalize();
       else if (this.viewMode === "orb") dir = new THREE.Vector3(0.65, -0.85, 0.55).normalize();
       else dir = new THREE.Vector3(0.58, -0.92, 0.62).normalize();
       this.camera.position.copy(ctr).addScaledVector(dir, dist);

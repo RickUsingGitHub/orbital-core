@@ -1,10 +1,9 @@
 /**
  * Orbital Core Studio — 60-State Icosahedral (A_5) Spherical Rotation Maze Solver & Evolver.
  *
- * Cup holds two fixed inward-pointing pins separated by the icosahedral edge angle (63.435°)
- * inside a 28° over-equator C-Hood cradle (exit axis E_Z tilted 28° toward +X):
- *   - Pin B (Big, Wide-only): deep in the cup at P_B (ψ = 36° around P_S)
- *   - Pin S (Small, W or N):  at the equator rim P_S = (1, 0, 0)
+ * 2-Part 360° Over-Equator Bayonet Trackball Cage (Base Cup + +55° twist-off Retaining Collar):
+ *   - Pin B (Big, Wide-only): deep in Base Cup at P_B (ψ = 36° around P_S)
+ *   - Pin S (Small, W or N):  on Bayonet Collar's inner equatorial wall at P_S = (1, 0, 0)
  *
  * The Orb carries 12 icosahedral vertices (none on z=0 equator) and non-crossing 72° small-circle
  * arc grooves bowed around adjacent apexes (at most 1 bow arc per icosahedral edge).
@@ -33,12 +32,8 @@ const PSI36 = (36 * Math.PI) / 180;
 export const P_S = [1, 0, 0];
 export const P_B = [ICO_SA, ICO_CA * Math.sin(PSI36), -ICO_CA * Math.cos(PSI36)];
 
-// Tilted over-equator C-Hood exit frame (28° forward toward +X rim notch)
-export const EXIT_THETA_DEG = 28;
-const EXIT_THETA = (EXIT_THETA_DEG * Math.PI) / 180;
-export const E_Z = [Math.sin(EXIT_THETA), 0, Math.cos(EXIT_THETA)];
-export const E_X = [Math.cos(EXIT_THETA), 0, -Math.sin(EXIT_THETA)];
-export const E_Y = [0, 1, 0];
+// 360° Bayonet Retaining Collar unlock twist angle (CCW around +Z)
+export const BAYONET_TWIST_DEG = 55;
 
 // 3D vector & column-major 4x4 matrix helpers
 export const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -62,8 +57,6 @@ export function matFromBasis(ex, ey, ez, t = [0, 0, 0]) {
     t[0], t[1], t[2], 1,
   ];
 }
-
-export const M_EXIT = matFromBasis(E_X, E_Y, E_Z);
 
 export function matT(m) {
   return [
@@ -153,20 +146,30 @@ export function stateMat(uIdx, vIdx) {
   return matMul(M_WORLD, matT(matFromBasis(b1, b2, b3)));
 }
 
-/** Smoothly interpolated world rotation matrix + liftZ for stepFloat in [0, turns + 1]. */
+/** Smoothly interpolated world rotation matrix + bayonet collar twist/lift for stepFloat in [0, turns + 1]. */
 export function getOrbPoseAtStep(puzzle, stepFloat) {
   const nSteps = puzzle.steps.length;
   const clamped = Math.max(0, Math.min(nSteps + 1, stepFloat));
 
   if (clamped >= nSteps) {
-    const exitDist = (clamped - nSteps) * 28.0;
-    const exitVec = scale3(E_Z, exitDist);
+    const u = clamped - nSteps;
+    if (u <= 0.5) {
+      return {
+        mat: stateMat(puzzle.exitU, puzzle.exitV),
+        collarRotDeg: (u / 0.5) * BAYONET_TWIST_DEG,
+        collarLiftZ: 0,
+        moveType: "twist",
+        label: u < 0.02 ? "AT EXIT" : `TWIST COLLAR +${BAYONET_TWIST_DEG}°`,
+        u: puzzle.exitU,
+        v: puzzle.exitV,
+      };
+    }
     return {
       mat: stateMat(puzzle.exitU, puzzle.exitV),
-      exitVec,
-      liftZ: exitVec[2],
+      collarRotDeg: BAYONET_TWIST_DEG,
+      collarLiftZ: ((u - 0.5) / 0.5) * 26.0,
       moveType: "lift",
-      label: exitDist > 0.5 ? "SLIDE OUT" : "AT EXIT",
+      label: "LIFT COLLAR OFF",
       u: puzzle.exitU,
       v: puzzle.exitV,
     };
@@ -193,8 +196,8 @@ export function getOrbPoseAtStep(puzzle, stepFloat) {
 
   return {
     mat: matMul(rotAxisMat(axis, sign * ang72 * f), m0),
-    exitVec: [0, 0, 0],
-    liftZ: 0,
+    collarRotDeg: 0,
+    collarLiftZ: 0,
     moveType: st.type,
     label: st.label,
     u: st.fromU,

@@ -294,17 +294,18 @@ export function renderSolutionCardCanvas(params, puzzle, audit, drawMapFn) {
     "   it clicks, then press the North Dome straight",
     "   onto the other end (keyed 1.2 mm off-center!).",
     "",
-    "2. Slide in along the 28° Exit Chute (Big Pin",
-    "   deep, Small Pin at the front rim slot).",
+    "2. Load into the 360° Bayonet Cage: drop Orb",
+    "   onto deep Pin B, lower the Collar at the",
+    "   +55° OPEN twin-tick, twist CW to 0° stop.",
     "",
     "3. Fully Locked: Roll the Orb until the carved",
-    "   arrow sits dead-top pointing at the rim notch.",
+    "   arrow sits dead-top pointing at the 0° notch.",
     "",
     "4. Solve blind using 72° spins and tilts until",
-    "   the orb slides up-and-forward out of the hood!",
+    "   the Collar twists +55° CCW and lifts off!",
     "",
     `Specs: Ø${params.orbDia.toFixed(0)} mm · ${params.mode} · clr ${params.clearance.toFixed(2)} mm`,
-    `Cup/Clip overhang: ${audit.cupClipOverhangDeg.toFixed(1)}° (supports OFF)`,
+    `Cage/Clip overhang: ${audit.cupCollarClipOverhangDeg.toFixed(1)}° (supports OFF)`,
   ];
   ctx.fillStyle = "#334155";
   ctx.font = "500 22px system-ui, sans-serif";
@@ -338,7 +339,7 @@ export function renderSolutionCardCanvas(params, puzzle, audit, drawMapFn) {
   });
   ctx.fillStyle = "#B56A36";
   ctx.font = "700 20px ui-monospace, Consolas, monospace";
-  ctx.fillText(`${puzzle.moves.length + 1}. Slide out toward rim notch!`, mx, 740);
+  ctx.fillText(`${puzzle.moves.length + 1}. Twist Collar +55° & lift off!`, mx, 740);
   ctx.restore();
 
   return canvas;

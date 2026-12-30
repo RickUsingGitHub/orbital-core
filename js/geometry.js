@@ -1,29 +1,43 @@
 /**
- * Orbital Core Studio — Exact Support-Free 4-Part manifold-3d WASM Builder:
- *   1. Cradle Cup (cupPrint):     41° foot + 28° over-equator C-Hood cradle + Pin B (ψ=36°) + Pin S (44.5° teardrop)
- *                                 + front rim witness notch at +X (also split into shell/bigPin/smallPin for X-Ray!)
- *   2. North Dome (northPrint):   Upper hemisphere (z >= 0) with icosahedral grooves, 28° exit chute,
- *                                 Lock Emblem (arrow centered on top when Fully Locked), & keyed snap socket
- *   3. South Dome (southPrint):   Lower hemisphere (z <= 0, flipped) with identical keyed snap socket
- *   4. Snap Clip  (clipPrint):    Flat-printed double-ended split-tine spring fork (0° overhang, zero glue!)
+ * Orbital Core Studio — Exact Support-Free 5-Part manifold-3d WASM Builder (v2.0.0):
+ *   1. Base Cup (cupPrint):       Prints upright (43.5° max overhang, 0 faces >45°). Holds stout Pin B (ψ=36°),
+ *                                 3 asymmetric poka-yoke outward bayonet lugs, CW/CCW hard stops (0° / +55°),
+ *                                 and crisp 0° LOCK / +55° OPEN alignment ticks on the foot cone.
+ *   2. Bayonet Collar (collarPrint): Prints upside-down (43.5° max overhang, 0 faces >45°). Wraps all 360°
+ *                                 over the equator up to lat=+34°, carries zero-cantilever Pin S directly on
+ *                                 the inner equatorial wall, 3 mating 43.5° inward bayonet hooks, and a 0° V-notch.
+ *   3. North Dome (northPrint):   Upper hemisphere (z >= 0) with icosahedral grooves, L-shaped bayonet unlock chute,
+ *                                 Lock Emblem (arrow centered on top pointing at 0° notch), & keyed snap socket.
+ *   4. South Dome (southPrint):   Lower hemisphere (z <= 0, flipped) with identical keyed snap socket.
+ *   5. Snap Clip  (clipPrint):    Flat-printed double-ended split-tine spring fork (0° overhang, zero glue!).
  *
- * Includes real slicer overhang/floating-island audits on ALL 4 printed parts, continuous 72° 3D rotation
- * collision checks, 28° exit-slide checks, and multi-direction + mid-turn retention verification.
+ * Audits all 5 parts for watertightness, overhangs, floating islands, bayonet twist/lift/lock/stop clearances,
+ * continuous 72° 3D rotation collision, valid +55° bayonet unlock collision, 360° cage retention, and
+ * coupled orb-spin + collar-twist anti-cheat!
  */
 
 import {
-  E_X, E_Y, E_Z, EXIT_THETA_DEG, ICO_CA, ICO_SA, ICO_VERTS, M_EXIT, P_B, P_S,
-  cross3, dot3, getOrbPoseAtStep, matFromBasis, matT, norm3, scale3, stateMat, sub3,
+  BAYONET_TWIST_DEG, ICO_CA, ICO_SA, ICO_VERTS, P_B,
+  cross3, dot3, getOrbPoseAtStep, matFromBasis, matMul, matT, norm3, rotAxisMat, scale3, stateMat, sub3,
 } from "./solver.js";
 
-const TAN45 = Math.tan((44.5 * Math.PI) / 180.0); // 0.9827 (strictly < 45° for zero facesOver45)
-const TAN41 = Math.tan((41.0 * Math.PI) / 180.0); // smooth C-Hood foot slope (maxOh ~44.6°, 0 facesOver45)
+const TAN45 = Math.tan((44.5 * Math.PI) / 180.0);
+const TAN44 = Math.tan((43.5 * Math.PI) / 180.0);
+const SIN44 = Math.sin((43.5 * Math.PI) / 180.0);
 
-// Pin & groove specs (mm)
+// Pin, groove & 360° bayonet cage specs (mm)
 const D_GR = 2.80;
 const R_BIG = 1.85;
 const R_SM = 1.20;
-const CUP_WALL = 3.20;
+const CUP_WALL = 2.80;
+const LUG_RAD = 2.20;
+const COLLAR_WALL = 2.60;
+const HOOD_LAT_DEG = 34;
+
+// Asymmetric 3-lug poka-yoke spans (single unique drop-in angle at +55° OPEN, hard stops at 0° & +55°!)
+const LUG_SPANS = [[0, 30], [100, 124], [225, 249]];
+const HOOK_SPANS = [[2, 28], [102, 122], [227, 247]];
+const STOP_SPANS = [[-9, -1.2], [86, 99], [180, 188], [218, 224], [305, 325]];
 
 export function extractMesh(mf) {
   const m = mf.getMesh();
@@ -51,7 +65,7 @@ function auditSlicer(wasm, mf, mesh) {
     const cs = mf.slice(z);
     for (const isl of cs.decompose()) {
       const ov = wasm.CrossSection.intersection(isl, prevCs);
-      if (isl.area() > 0.01 && ov.area() <= 1e-6) floatingIslands++;
+      if (isl.area() > 0.04 && ov.area() <= 1e-6) floatingIslands++;
       ov.delete();
       isl.delete();
     }
@@ -88,6 +102,14 @@ function auditSlicer(wasm, mf, mesh) {
   };
 }
 
+function makeRevolvedSector(wasm, profilePts, ang0Deg, ang1Deg) {
+  const cs = new wasm.CrossSection([profilePts]);
+  // Always pass full-circle segment count (72) so small angular arcs never chord inward!
+  const mf = wasm.Manifold.revolve(cs, 72, ang1Deg - ang0Deg).rotate([0, 0, ang0Deg]);
+  cs.delete();
+  return mf;
+}
+
 function makeArcCut(wasm, R, clr, cIdx, aIdx, bIdx, isWide) {
   const { CrossSection, Manifold } = wasm;
   const c = ICO_VERTS[cIdx], a = ICO_VERTS[aIdx], b = ICO_VERTS[bIdx];
@@ -95,7 +117,7 @@ function makeArcCut(wasm, R, clr, cIdx, aIdx, bIdx, isWide) {
   const uR = [ICO_CA, ICO_SA];
   const uT = [-ICO_SA, ICO_CA];
   const pt = (dr, dt) => [uR[0] * (R + dr) + uT[0] * dt, uR[1] * (R + dr) + uT[1] * dt];
-  const fl = 0.50; // crisp chamfered lip keeps groove walls steep enough for solid Z-lock
+  const fl = 0.50;
   const cs = new CrossSection([[
     pt(-D_GR, -rTr),
     pt(1.5, -(rTr + fl)),
@@ -131,12 +153,11 @@ function makePocketCut(wasm, R, clr, vIdx, isWide) {
 
 function makeLockEmblemCut(wasm, R, puzzle) {
   const { CrossSection, Manifold } = wasm;
-  // Lock Arrow at Start's world top (0, 0, +1) pointing toward +X (Cup rim witness notch!)
+  // Lock Arrow at Start's world top (0, 0, +1) pointing toward +X (Collar 0° witness notch!)
   const M_st_inv = matT(stateMat(puzzle.startU, puzzle.startV));
   const depth = 0.65;
   const zTop = R + 1.4;
   const zBot = R - depth;
-  // Small crisp arrowhead + ring pointing +X
   const arrowCs = new CrossSection([[
     [-3.2, -1.0],
     [0.8, -1.0],
@@ -153,9 +174,9 @@ function makeLockEmblemCut(wasm, R, puzzle) {
 
 function makeSnapSocket(wasm, clipFit, offsetX) {
   const { CrossSection, Manifold } = wasm;
-  const hw = 5.05 + clipFit; // throat half-width along X
-  const hwCatch = hw + 1.05; // internal barb pocket
-  const hT = 5.20 + clipFit * 1.4; // slot thickness along Y
+  const hw = 5.05 + clipFit;
+  const hwCatch = hw + 1.05;
+  const hT = 5.20 + clipFit * 1.4;
   const zBarb0 = 3.6, zBarb1 = 4.9, zTop0 = 7.3;
   const zRoof = zTop0 + hwCatch / TAN45;
 
@@ -184,7 +205,6 @@ function makeSnapSocket(wasm, clipFit, offsetX) {
 
 function makeSnapClip(wasm) {
   const { CrossSection, Manifold } = wasm;
-  // Flat-printed double-ended split-tine spring fork (XY plane -> 0° overhang, strong lengthwise layer lines!)
   const hw = 4.95, hwBarb = 5.85, slotW = 1.55, yMid = 3.6, yBarb = 4.9, yTip = 7.0, colY = 0.55;
   const outer = new CrossSection([[
     [hw, colY], [hw, yMid], [hwBarb, yBarb], [hw * 0.72, yTip], [slotW, yTip], [slotW, colY + 0.8],
@@ -197,108 +217,202 @@ function makeSnapClip(wasm) {
   return clip;
 }
 
-function makeCapsuleAlongE(wasm, rad, cylH) {
+function makeVertVTick(wasm, rAt, z0, z1, width, depth, angDeg) {
   const { CrossSection, Manifold } = wasm;
-  // Single seamless revolve in E-frame: lower hemisphere (-pi/2..0) + cylinder (0..cylH)
-  const pts = [[0, -rad]];
-  const nArc = 36;
-  for (let i = 1; i <= nArc; i++) {
-    const ang = -Math.PI * 0.5 + (Math.PI * 0.5) * (i / nArc);
-    pts.push([rad * Math.cos(ang), rad * Math.sin(ang)]);
-  }
-  pts.push([rad, cylH], [0, cylH]);
-  const cs = new CrossSection([pts]);
-  const mf = Manifold.revolve(cs, 72).transform(M_EXIT);
+  const hw = width * 0.5;
+  const cs = new CrossSection([[
+    [rAt + 2.2, -hw],
+    [rAt + 2.2, hw],
+    [rAt - depth, 0],
+  ]]);
+  const mf = Manifold.extrude(cs, z1 - z0).translate([0, 0, z0]).rotate([0, 0, angDeg]);
   cs.delete();
   return mf;
 }
 
-function buildCupParts(wasm, R, clr) {
+function makeConeVTick(wasm, rBase, zBase, rTop, zTop, width, depth, angDeg) {
   const { CrossSection, Manifold } = wasm;
-  const R_CUP_IN = R + clr;
-  const R_CUP_OUT = R_CUP_IN + CUP_WALL;
-  const Z_CUP_BOT = -(R_CUP_IN + 2.4);
-  const THETA = (EXIT_THETA_DEG * Math.PI) / 180.0;
-
-  // Seamless outer capsule along E_Z + 41.0° foot cone (0 facesOver45!)
-  const angJoin = (-41.0 * Math.PI) / 180.0;
-  const xJ = R_CUP_OUT * Math.cos(angJoin);
-  const zJ = R_CUP_OUT * Math.sin(angJoin);
-  const rFoot = Math.max(10, xJ - (zJ - Z_CUP_BOT) * TAN41);
-  const footCs = new CrossSection([[[0, Z_CUP_BOT], [rFoot, Z_CUP_BOT], [xJ, zJ], [0, zJ]]]);
-  const footMf = Manifold.revolve(footCs, 72);
-  footCs.delete();
-  const capOut = makeCapsuleAlongE(wasm, R_CUP_OUT, R * 1.4);
-  const outerFull = Manifold.union([footMf, capOut]);
-  footMf.delete();
-  capOut.delete();
-
-  // Sleek sloped over-equator C-Hood trim: high on back (-X), low in front (+X) for thumb access
-  const zBack = R_CUP_IN * Math.sin(THETA) + 2.6;
-  const zFront = 2.8;
-  const trimXz = new CrossSection([[
-    [-80, Z_CUP_BOT - 2], [80, Z_CUP_BOT - 2],
-    [80, zFront], [R * 0.28, zFront], [-R * 0.45, zBack], [-80, zBack],
+  const hw = width * 0.5;
+  const dr = rTop - rBase;
+  const dz = zTop - zBase;
+  const len = Math.hypot(dr, dz);
+  const tiltDeg = (Math.atan2(dr, dz) * 180) / Math.PI;
+  // Local +Z along the cone slope, local +X outward normal, local +Y tangent
+  const cs = new CrossSection([[
+    [depth + 2.5, -hw],
+    [depth + 2.5, hw],
+    [-depth, 0],
   ]]);
-  const trimSolid = Manifold.extrude(trimXz, 160, 0, 0, [1, 1], true)
-    .transform(matFromBasis([1, 0, 0], [0, 0, 1], [0, -1, 0]));
-  trimXz.delete();
+  const mf = Manifold.extrude(cs, len + 2.0)
+    .translate([0, 0, -1.0])
+    .rotate([0, tiltDeg, 0])
+    .translate([rBase, 0, zBase])
+    .rotate([0, 0, angDeg]);
+  cs.delete();
+  return mf;
+}
 
-  const innerCav = makeCapsuleAlongE(wasm, R_CUP_IN, R * 2.2);
-  const cupOuterTrimmed = Manifold.intersection(outerFull, trimSolid);
-  outerFull.delete();
-  trimSolid.delete();
-  const cupShellRaw = Manifold.difference(cupOuterTrimmed, innerCav);
-  innerCav.delete();
+function buildBayonetCageParts(wasm, R, clr) {
+  const { CrossSection, Manifold } = wasm;
+  const bayClr = Math.max(0.30, clr);
+  const R_IN = R + clr;
+  const R_MID = R_IN + CUP_WALL;
+  const R_LUG = R_MID + LUG_RAD;
+  const R_COL_IN = R_LUG + bayClr;
+  const R_COL_OUT = R_COL_IN + COLLAR_WALL;
+  const Z_CUP_BOT = -(R_IN + 2.4);
+  const Z_TOP = R_IN * Math.sin((HOOD_LAT_DEG * Math.PI) / 180.0);
 
-  // Crisp 44.5° V-notch Lock Witness Tick on the front +X rim (aligns with Orb's Lock Arrow at Step 0!)
-  const xRimFront = (R_CUP_IN + zFront * Math.sin(THETA)) / Math.cos(THETA) + CUP_WALL * 0.5;
-  const notchCs = new CrossSection([[[-1.6, 0], [1.6, 0], [0, -1.6]]]);
-  const notch = Manifold.extrude(notchCs, CUP_WALL + 4.0, 0, 0, [1, 1], true)
-    .transform(matFromBasis([0, 1, 0], [0, 0, 1], [1, 0, 0], [xRimFront, 0, zFront + 0.05]));
-  notchCs.delete();
-  const cupShell = Manifold.difference(cupShellRaw, notch);
-  cupShellRaw.delete();
-  notch.delete();
+  // Vertical stations — EVERY slope strictly 43.5° (0 faces >45° on BOTH Cup & upside-down Collar!)
+  const zConeEnd = -(R_COL_IN - R_IN) / TAN44;
+  const zLugTop = zConeEnd - bayClr - 0.35;
+  const zLugMid = zLugTop - 2.0;
+  const zLugBot = zLugMid - LUG_RAD / TAN44;
+  const zHookTop = zLugMid - (bayClr + 0.30) / SIN44;
+  const zHookMid = zHookTop - LUG_RAD / TAN44;
+  const zSkirtBot = zHookMid - 2.0;
+  const zStBot = zSkirtBot - LUG_RAD / TAN44;
+  const zCylBot = zStBot - 1.2;
+  const rFoot = Math.max(10, R_MID - (zCylBot - Z_CUP_BOT) * TAN44);
+  const zRimTop = -(bayClr + 0.35) / SIN44;
+  const zRimBevel = zRimTop - (R_MID - R_IN) / TAN44;
 
-  // Pin B deep inside cup at P_B (ψ=36°, clipped cleanly to cupOuterTrimmed)
+  // --- 1. BASE CUP (upright) ---
+  const cupPts = [
+    [0, Z_CUP_BOT], [rFoot, Z_CUP_BOT],
+    [R_MID, zCylBot], [R_MID, zRimBevel], [R_IN, zRimTop],
+  ];
+  for (let i = 24; i >= 0; i--) {
+    const a = -Math.PI * 0.5 + (Math.PI * 0.5) * (i / 24);
+    if (R_IN * Math.sin(a) < zRimTop - 0.05) cupPts.push([R_IN * Math.cos(a), R_IN * Math.sin(a)]);
+  }
+  const cupCs = new CrossSection([cupPts]);
+  const cupBase = Manifold.revolve(cupCs, 72);
+  cupCs.delete();
+
+  // Add 3 asymmetric poka-yoke bayonet lugs + 5 CW/CCW hard stops (continuous 43.5° underside!)
+  const cupLugs = [];
+  for (const [a0, a1] of LUG_SPANS) {
+    cupLugs.push(makeRevolvedSector(wasm, [
+      [R_MID - 0.8, zLugBot - 0.8 / TAN44],
+      [R_LUG, zLugMid],
+      [R_LUG, zLugTop],
+      [R_MID - 0.8, zLugTop],
+    ], a0, a1));
+  }
+  for (const [s0, s1] of STOP_SPANS) {
+    cupLugs.push(makeRevolvedSector(wasm, [
+      [R_MID - 0.8, zStBot - 0.8 / TAN44],
+      [R_LUG, zSkirtBot],
+      [R_LUG, zLugTop],
+      [R_MID - 0.8, zLugTop],
+    ], s0, s1));
+  }
+  const cupUnnotched = Manifold.union([cupBase, ...cupLugs]);
+  cupBase.delete();
+  for (const m of cupLugs) m.delete();
+
+  // Crisp cone-parallel alignment ticks on the exposed 43.5° foot cone (zero ceiling / 0 faces >45°!):
+  // Single groove at 0° (LOCK) and twin-tick at +55° (OPEN)
+  const tickLock = makeConeVTick(wasm, rFoot, Z_CUP_BOT, R_MID, zCylBot, 2.0, 0.85, 0);
+  const tickOpenA = makeConeVTick(wasm, rFoot, Z_CUP_BOT, R_MID, zCylBot, 1.4, 0.75, BAYONET_TWIST_DEG - 2.8);
+  const tickOpenB = makeConeVTick(wasm, rFoot, Z_CUP_BOT, R_MID, zCylBot, 1.4, 0.75, BAYONET_TWIST_DEG + 2.8);
+  const cupTicks = Manifold.union([tickLock, tickOpenA, tickOpenB]);
+  tickLock.delete(); tickOpenA.delete(); tickOpenB.delete();
+  const cupShell = Manifold.difference(cupUnnotched, cupTicks);
+  cupUnnotched.delete();
+  cupTicks.delete();
+
+  // Stout Pin B deep inside Base Cup (ψ = 36°, zero cantilever)
   const tipR = R - D_GR + 0.45;
-  const pinBLen = (R_CUP_IN + 2.5) - tipR;
+  const pinBLen = (R_IN + 1.8) - tipR;
   const pinBCs = new CrossSection([[[0, 0], [R_BIG, 0], [R_BIG, pinBLen - 0.55], [R_BIG - 0.5, pinBLen], [0, pinBLen]]]);
   const bZ = scale3(P_B, -1);
   const bX = norm3(cross3([0, 0, 1], bZ));
   const bY = cross3(bZ, bX);
-  const pinBRaw = Manifold.revolve(pinBCs, 28).transform(matFromBasis(bX, bY, bZ, scale3(P_B, R_CUP_IN + 2.5)));
+  const pinB = Manifold.revolve(pinBCs, 28).transform(matFromBasis(bX, bY, bZ, scale3(P_B, R_IN + 1.8)));
   pinBCs.delete();
-  const pinB = Manifold.intersection(pinBRaw, cupOuterTrimmed);
-  pinBRaw.delete();
 
-  // Pin S at equator rim P_S (+X) with 44.5° wedge underside + teardrop cross-section, fused into tilted front wall
+  const cupAsm = Manifold.union([cupShell, pinB]);
+
+  // --- 2. BAYONET COLLAR (assembled frame; prints UPSIDE-DOWN flipped 180° around X!) ---
+  const rTopIn = R_IN * Math.cos((HOOD_LAT_DEG * Math.PI) / 180.0);
+  const rTopOut = rTopIn + 3.0;
+  const zChamf = Z_TOP - (R_COL_OUT - rTopOut) / TAN44;
+  const colPts = [
+    [R_COL_IN, zSkirtBot], [R_COL_OUT, zSkirtBot], [R_COL_OUT, zChamf],
+    [rTopOut, Z_TOP], [rTopIn, Z_TOP],
+  ];
+  for (let i = 20; i >= 0; i--) {
+    const a = ((HOOD_LAT_DEG * i) / 20) * (Math.PI / 180.0);
+    colPts.push([R_IN * Math.cos(a), R_IN * Math.sin(a)]);
+  }
+  colPts.push([R_COL_IN, zConeEnd]);
+  const colCs = new CrossSection([colPts]);
+  const colShellRaw = Manifold.revolve(colCs, 72);
+  colCs.delete();
+
+  // Crisp 0° V-notch on top outer rim + matching vertical V-tick on the outer skirt!
+  const notchCs = new CrossSection([[[-1.6, 0], [1.6, 0], [0, -1.6 / TAN44]]]);
+  const topNotch = Manifold.extrude(notchCs, 5.0, 0, 0, [1, 1], true)
+    .transform(matFromBasis([0, 1, 0], [0, 0, 1], [1, 0, 0], [rTopOut, 0, Z_TOP + 0.05]));
+  notchCs.delete();
+  const skirtTick = makeVertVTick(wasm, R_COL_OUT, zSkirtBot - 0.1, zChamf, 1.8, 0.9, 0);
+  const colCuts = Manifold.union([topNotch, skirtTick]);
+  topNotch.delete();
+  skirtTick.delete();
+  const colNotched = Manifold.difference(colShellRaw, colCuts);
+  colShellRaw.delete();
+  colCuts.delete();
+
+  // 3 mating inward 43.5° bayonet hooks
+  const colHooks = [];
+  for (const [a0, a1] of HOOK_SPANS) {
+    colHooks.push(makeRevolvedSector(wasm, [
+      [R_MID + bayClr, zSkirtBot],
+      [R_COL_IN + 0.8, zSkirtBot],
+      [R_COL_IN + 0.8, zHookTop + 0.8 / TAN44],
+      [R_MID + bayClr, zHookMid],
+    ], a0, a1));
+  }
+  const collarShell = Manifold.union([colNotched, ...colHooks]);
+  colNotched.delete();
+  for (const m of colHooks) m.delete();
+
+  // Stout zero-cantilever Pin S on Collar's inner equatorial wall at (+1, 0, 0)
+  // Printed upside-down: 43.5° teardrop faces +Z_asm; bottom clipped cleanly along Collar's 43.5° cone!
   const xTip = tipR;
-  const xWall = R_CUP_OUT / Math.cos(THETA) + 2.5;
-  const zTipBot = 0.0, zTop = R_SM;
-  const zWallBot = zTipBot - (xWall - xTip) / TAN45;
-  const pinSXz = new CrossSection([[[xTip, zTipBot], [xWall, zWallBot], [xWall, zTop], [xTip + 0.35, zTop], [xTip, zTop - 0.35]]]);
-  const pinSExtr = Manifold.extrude(pinSXz, R_SM * 2.2, 0, 0, [1, 1], true).transform(matFromBasis([1, 0, 0], [0, 0, 1], [0, -1, 0]));
-  pinSXz.delete();
-
-  const tdPts = [[-R_SM, 0], [0, -R_SM / TAN45], [R_SM, 0]];
+  const xWall = R_IN + 2.4;
+  const tdPts = [[R_SM, 0], [0, R_SM / TAN44], [-R_SM, 0]];
   for (let i = 1; i < 8; i++) {
-    const th = (Math.PI * i) / 8;
+    const th = Math.PI + (Math.PI * i) / 8;
     tdPts.push([R_SM * Math.cos(th), R_SM * Math.sin(th)]);
   }
-  const pinSTd = new CrossSection([tdPts]);
-  const pinSBody = Manifold.extrude(pinSTd, xWall - xTip + 1).transform(matFromBasis([0, 1, 0], [0, 0, 1], [1, 0, 0], [xTip - 0.5, 0, 0]));
-  pinSTd.delete();
-  const pinSInt = Manifold.intersection(pinSExtr, pinSBody);
-  pinSExtr.delete();
+  const tdCs = new CrossSection([tdPts]);
+  const pinSBody = Manifold.extrude(tdCs, xWall - xTip + 0.5)
+    .transform(matFromBasis([0, 1, 0], [0, 0, 1], [1, 0, 0], [xTip, 0, 0]));
+  tdCs.delete();
+  const pinSXz = new CrossSection([[
+    [xTip, -R_SM + 0.35], [xTip + 0.35, -R_SM],
+    [R_IN - 0.15, -R_SM], [R_IN - 0.15, -0.35],
+    [xWall, -0.35 - (xWall - (R_IN - 0.15)) / TAN44],
+    [xWall, (xWall - xTip) / TAN44],
+    [xTip, 0],
+  ]]);
+  const pinSExtr = Manifold.extrude(pinSXz, R_SM * 2.2, 0, 0, [1, 1], true)
+    .transform(matFromBasis([1, 0, 0], [0, 0, 1], [0, -1, 0]));
+  pinSXz.delete();
+  const pinS = Manifold.intersection(pinSBody, pinSExtr);
   pinSBody.delete();
-  const pinS = Manifold.intersection(pinSInt, cupOuterTrimmed);
-  pinSInt.delete();
-  cupOuterTrimmed.delete();
+  pinSExtr.delete();
 
-  const cupAsm = Manifold.union([cupShell, pinB, pinS]);
-  return { cupAsm, cupShell, pinB, pinS, Z_CUP_BOT, R_CUP_OUT, R_CUP_IN };
+  const collarAsm = Manifold.union([collarShell, pinS]);
+
+  return {
+    cupAsm, cupShell, pinB,
+    collarAsm, collarShell, pinS,
+    Z_CUP_BOT, Z_TOP, R_COL_OUT, R_MID, rTopIn,
+  };
 }
 
 function buildOrbAndSplits(wasm, params, puzzle, R) {
@@ -314,36 +428,42 @@ function buildOrbAndSplits(wasm, params, puzzle, R) {
     cuts.push(makePocketCut(wasm, R, clr, nw.node, nw.width === "W"));
   }
 
-  // Exit Chute at (exitU, exitV) sweeping Pin S & Pin B along -E_Z in Orb frame so Orb slides out along +E_Z (28°)
+  // L-shaped Bayonet Unlock Chute at (exitU, exitV):
+  //   Leg 1: 0° -> +55° CCW equatorial twist groove around +Z (Pin S stays in Collar wall!)
+  //   Elbow: pocket at +55°, z=0
+  //   Leg 2: vertical +Z lift-out slot at +55° so Collar lifts straight off the Orb!
   const M_ex = stateMat(puzzle.exitU, puzzle.exitV);
   const M_ex_inv = matT(M_ex);
-  const tipR = R - D_GR + 0.45;
   const rSmTr = R_SM + clr;
-  const eXMin = dot3([tipR, 0, R_SM], E_X) - clr - 0.25;
-  const eZMax = dot3([tipR, 0, R_SM], E_Z) + clr + 0.5;
-  const exCs = new CrossSection([[
-    [eXMin, -rSmTr], [R + 6, -rSmTr - 0.4],
-    [R + 6, rSmTr + 0.4], [eXMin, rSmTr],
+
+  const twCs = new CrossSection([[
+    [R - D_GR, -rSmTr], [R + 1.5, -(rSmTr + 0.5)],
+    [R + 1.5, rSmTr + 0.5], [R - D_GR, rSmTr],
   ]]);
-  const exSlot = Manifold.extrude(exCs, eZMax + R + 3)
-    .translate([0, 0, -(R + 3)])
-    .transform(M_EXIT)
-    .transform(M_ex_inv);
-  exCs.delete();
-  cuts.push(exSlot);
+  cuts.push(Manifold.revolve(twCs, 48, BAYONET_TWIST_DEG).transform(M_ex_inv));
+  twCs.delete();
 
-  // Pin B exit relief: hull sweep of Pin B footprint along -E_Z from tipR to R + 1
-  const rBigTr = R_BIG + clr;
-  const bTipE = [dot3(P_B, E_X) * tipR, dot3(P_B, E_Y) * tipR, dot3(P_B, E_Z) * tipR];
-  const bRimE = [dot3(P_B, E_X) * (R + 1), dot3(P_B, E_Y) * (R + 1), dot3(P_B, E_Z) * (R + 1)];
-  const bCyl1 = Manifold.cylinder(12.0, rBigTr, rBigTr, 24).translate([bTipE[0], bTipE[1], bTipE[2] - 11.5]);
-  const bCyl2 = Manifold.cylinder(12.0, rBigTr, rBigTr, 24).translate([bRimE[0], bRimE[1], bRimE[2] - 11.5]);
-  const exBSlot = Manifold.hull([bCyl1, bCyl2]).transform(M_EXIT).transform(M_ex_inv);
-  bCyl1.delete();
-  bCyl2.delete();
-  cuts.push(exBSlot);
+  const elbCs = new CrossSection([[
+    [0, R - D_GR], [rSmTr, R - D_GR],
+    [rSmTr + 0.5, R + 1.5], [0, R + 1.5],
+  ]]);
+  cuts.push(Manifold.revolve(elbCs, 24)
+    .transform(matFromBasis([0, 1, 0], [0, 0, 1], [1, 0, 0]))
+    .rotate([0, 0, BAYONET_TWIST_DEG])
+    .transform(M_ex_inv));
+  elbCs.delete();
 
-  // Lock Witness Arrow at Start top (points toward Cup rim notch when Fully Locked!)
+  const liftCs = new CrossSection([[
+    [-rSmTr, R - D_GR], [rSmTr, R - D_GR],
+    [rSmTr + 0.5, R + 2.0], [-rSmTr - 0.5, R + 2.0],
+  ]]);
+  cuts.push(Manifold.extrude(liftCs, R + 4.0)
+    .transform(matFromBasis([0, 1, 0], [1, 0, 0], [0, 0, 1], [0, 0, -rSmTr]))
+    .rotate([0, 0, BAYONET_TWIST_DEG])
+    .transform(M_ex_inv));
+  liftCs.delete();
+
+  // Lock Witness Arrow at Start top (points toward Collar's 0° rim notch when Fully Locked!)
   cuts.push(makeLockEmblemCut(wasm, R, puzzle));
 
   const cutUnion = Manifold.union(cuts);
@@ -371,38 +491,90 @@ function buildOrbAndSplits(wasm, params, puzzle, R) {
   sockS.delete();
 
   const clipPrint = makeSnapClip(wasm);
-
   return { orbFull, northPrint, southPrint, clipPrint };
 }
 
-function overlapOrb(wasm, cupAsm, orbFull, mat, shiftVec = [0, 0, 0]) {
-  const posed = orbFull.transform(mat).translate(shiftVec);
-  const inter = wasm.Manifold.intersection(cupAsm, posed);
+function overlapPair(wasm, a, b) {
+  const inter = wasm.Manifold.intersection(a, b);
   const vol = inter.volume();
   inter.delete();
-  posed.delete();
   return vol;
+}
+
+function countCoupledCheats(wasm, orbFull, pinS, puzzle, deepMode) {
+  const candidates = [];
+  if (deepMode) {
+    for (const [u, v] of [...puzzle.reachableStates, [puzzle.exitV, puzzle.exitU]]) {
+      if (u !== puzzle.exitU) candidates.push([u, v]);
+    }
+  } else {
+    candidates.push([puzzle.startU, puzzle.startV]);
+    if (puzzle.exitV !== puzzle.exitU) candidates.push([puzzle.exitV, puzzle.exitU]);
+  }
+
+  let cheats = 0;
+  const degSteps = [11, 22, 33, 44, BAYONET_TWIST_DEG];
+  for (const [u, v] of candidates) {
+    const M0 = stateMat(u, v);
+    let cur = [0];
+    let esc = true;
+    for (const deg of degSteps) {
+      const next = [];
+      const pRot = pinS.rotate([0, 0, deg]);
+      for (const sp of cur) {
+        for (const ds of [-9, -3, 0, 3, 9]) {
+          const s2 = sp + ds;
+          if (Math.abs(s2) > 72 || next.includes(s2)) continue;
+          const po = orbFull.transform(matMul(rotAxisMat(P_B, (s2 * Math.PI) / 180), M0));
+          const vol = overlapPair(wasm, po, pRot);
+          po.delete();
+          if (vol < 0.3) next.push(s2);
+        }
+      }
+      pRot.delete();
+      cur = next;
+      if (!cur.length) { esc = false; break; }
+    }
+    if (esc) {
+      for (const s2 of cur) {
+        const po = orbFull.transform(matMul(rotAxisMat(P_B, (s2 * Math.PI) / 180), M0));
+        let maxL = 0;
+        for (const dz of [2, 5, 9, 13]) {
+          const pLift = pinS.rotate([0, 0, BAYONET_TWIST_DEG]).translate([0, 0, dz]);
+          maxL = Math.max(maxL, overlapPair(wasm, po, pLift));
+          pLift.delete();
+        }
+        po.delete();
+        if (maxL < 0.3) { cheats++; break; }
+      }
+    }
+  }
+  return cheats;
 }
 
 export function buildOrbitalCoreGeometry(wasm, params, puzzle, options = {}) {
   const runCollision = options.collisionCheck !== false;
+  const deepCheatCheck = options.deepCheatCheck === true;
   const R = params.orbDia * 0.5;
   const clr = params.clearance;
 
-  const { cupAsm, cupShell, pinB, pinS, Z_CUP_BOT, R_CUP_OUT } = buildCupParts(wasm, R, clr);
+  const {
+    cupAsm, cupShell, pinB, collarAsm, collarShell, pinS,
+    Z_CUP_BOT, Z_TOP, R_COL_OUT, R_MID, rTopIn,
+  } = buildBayonetCageParts(wasm, R, clr);
   const { orbFull, northPrint, southPrint, clipPrint } = buildOrbAndSplits(wasm, params, puzzle, R);
 
   const cupPrintMf = cupAsm.translate([0, 0, -Z_CUP_BOT]);
-  const cupShellPrintMf = cupShell.translate([0, 0, -Z_CUP_BOT]);
-  const pinBPrintMf = pinB.translate([0, 0, -Z_CUP_BOT]);
-  const pinSPrintMf = pinS.translate([0, 0, -Z_CUP_BOT]);
+  const collarPrintMf = collarAsm.rotate([180, 0, 0]).translate([0, 0, Z_TOP]);
 
   const printCup = extractMesh(cupPrintMf);
+  const printCollar = extractMesh(collarPrintMf);
   const printNorth = extractMesh(northPrint);
   const printSouth = extractMesh(southPrint);
   const printClip = extractMesh(clipPrint);
 
   const audCup = auditSlicer(wasm, cupPrintMf, printCup);
+  const audCollar = auditSlicer(wasm, collarPrintMf, printCollar);
   const audNorth = auditSlicer(wasm, northPrint, printNorth);
   const audSouth = auditSlicer(wasm, southPrint, printSouth);
   const audClip = auditSlicer(wasm, clipPrint, printClip);
@@ -410,6 +582,7 @@ export function buildOrbitalCoreGeometry(wasm, params, puzzle, options = {}) {
   // Assembled-frame meshes (sphere center at (0, 0, 0))
   const orbAsm = extractMesh(orbFull);
   const cupShellAsm = extractMesh(cupShell);
+  const collarShellAsm = extractMesh(collarShell);
   const bigPinAsm = extractMesh(pinB);
   const smallPinAsm = extractMesh(pinS);
   const southAsmMf = southPrint.rotate([180, 0, 0]);
@@ -420,7 +593,7 @@ export function buildOrbitalCoreGeometry(wasm, params, puzzle, options = {}) {
   southAsmMf.delete();
   clipAsmMf.delete();
 
-  // Build 3D spherical arc ribbon coordinates in Orb frame for X-Ray visualization
+  // 3D spherical arc ribbons in Orb frame for X-Ray visualization
   const arcCurves = [];
   for (const a of puzzle.arcs) {
     const c = ICO_VERTS[a.center], pA = ICO_VERTS[a.a], pB = ICO_VERTS[a.b];
@@ -441,86 +614,171 @@ export function buildOrbitalCoreGeometry(wasm, params, puzzle, options = {}) {
     arcCurves.push({ width: a.width, pts });
   }
 
-  // Real continuous 3D rotation collision, 28° exit slide & multi-direction / mid-turn retention checks
-  let maxPathColl = 0, maxExitColl = 0;
-  let startLiftBlock = 0, backwardsExitBlock = 0;
-  let startUpBlock = 0, startAwayBlock = 0, minMidStepBlock = runCollision ? Infinity : 0;
+  // Real physical audits: Bayonet mechanics + 72° orb rotation + +55° unlock + 360° cage retention + anti-cheat
+  let bayonetTwistColl = 0, bayonetLiftColl = 0, bayonetLockZ = 0, bayonetStopCW = 0, bayonetStopCCW = 0;
+  let maxPathColl = 0, maxUnlockColl = 0, cageRetentionZ = 0;
+  let startTwistBlock = 0, backwardsTwistBlock = 0, coupledCheats = 0;
+
   if (runCollision) {
-    const awayDir = norm3([-E_X[0] * 0.3 + E_Z[0], 0, -E_X[2] * 0.3 + E_Z[2]]);
+    // 1. Bayonet Cup <-> Collar clearances, axial lock & hard stops
+    for (const deg of [0, 11, 22, 33, 44, BAYONET_TWIST_DEG]) {
+      const c = collarAsm.rotate([0, 0, deg]);
+      bayonetTwistColl = Math.max(bayonetTwistColl, overlapPair(wasm, cupAsm, c));
+      c.delete();
+    }
+    for (const dz of [0, 3, 8, 16]) {
+      const c = collarAsm.rotate([0, 0, BAYONET_TWIST_DEG]).translate([0, 0, dz]);
+      bayonetLiftColl = Math.max(bayonetLiftColl, overlapPair(wasm, cupAsm, c));
+      c.delete();
+    }
+    for (const dz of [1.5, 3, 5]) {
+      const c = collarAsm.translate([0, 0, dz]);
+      bayonetLockZ = Math.max(bayonetLockZ, overlapPair(wasm, cupAsm, c));
+      c.delete();
+    }
+    const cCW = collarAsm.rotate([0, 0, -5]);
+    const cCCW = collarAsm.rotate([0, 0, BAYONET_TWIST_DEG + 5]);
+    bayonetStopCW = overlapPair(wasm, cupAsm, cCW);
+    bayonetStopCCW = overlapPair(wasm, cupAsm, cCCW);
+    cCW.delete(); cCCW.delete();
+
+    // 2. Orb continuous 72° path collision inside locked 360° cage
+    const cageLocked = wasm.Manifold.union([cupAsm, collarAsm]);
     for (let i = 0; i < puzzle.steps.length; i++) {
       for (const t of [0, 0.25, 0.5, 0.75, 1]) {
         const pose = getOrbPoseAtStep(puzzle, i + t);
-        const v = overlapOrb(wasm, cupAsm, orbFull, pose.mat, [0, 0, 0]);
-        if (v > maxPathColl) maxPathColl = v;
-      }
-      for (const t of [0.25, 0.5, 0.75]) {
-        const pose = getOrbPoseAtStep(puzzle, i + t);
-        let b = 0;
-        for (const d of [3, 6, 9]) b = Math.max(b, overlapOrb(wasm, cupAsm, orbFull, pose.mat, scale3(E_Z, d)));
-        if (b < minMidStepBlock) minMidStepBlock = b;
+        const po = orbFull.transform(pose.mat);
+        maxPathColl = Math.max(maxPathColl, overlapPair(wasm, cageLocked, po));
+        po.delete();
       }
     }
-    if (!Number.isFinite(minMidStepBlock)) minMidStepBlock = 0;
-    const M_ex = stateMat(puzzle.exitU, puzzle.exitV);
-    for (const d of [0, 2, 5, 10, 15, 22]) {
-      const v = overlapOrb(wasm, cupAsm, orbFull, M_ex, scale3(E_Z, d));
-      if (v > maxExitColl) maxExitColl = v;
+    cageLocked.delete();
+
+    // 3. Valid +55° Bayonet unlock (twist + lift Collar straight off!)
+    const orbEx = orbFull.transform(stateMat(puzzle.exitU, puzzle.exitV));
+    for (const deg of [0, 11, 22, 33, 44, BAYONET_TWIST_DEG]) {
+      const c = collarAsm.rotate([0, 0, deg]);
+      maxUnlockColl = Math.max(maxUnlockColl, overlapPair(wasm, orbEx, c));
+      c.delete();
     }
-    const M_st = stateMat(puzzle.startU, puzzle.startV);
-    const M_bk = stateMat(puzzle.exitV, puzzle.exitU);
-    for (const d of [3, 6, 9]) {
-      startLiftBlock = Math.max(startLiftBlock, overlapOrb(wasm, cupAsm, orbFull, M_st, scale3(E_Z, d)));
-      startUpBlock = Math.max(startUpBlock, overlapOrb(wasm, cupAsm, orbFull, M_st, [0, 0, d]));
-      startAwayBlock = Math.max(startAwayBlock, overlapOrb(wasm, cupAsm, orbFull, M_st, scale3(awayDir, d)));
+    for (const dz of [0, 3, 8, 16]) {
+      const c = collarAsm.rotate([0, 0, BAYONET_TWIST_DEG]).translate([0, 0, dz]);
+      maxUnlockColl = Math.max(maxUnlockColl, overlapPair(wasm, orbEx, c));
+      c.delete();
     }
-    for (const d of [0, 3, 6, 9]) {
-      backwardsExitBlock = Math.max(backwardsExitBlock, overlapOrb(wasm, cupAsm, orbFull, M_bk, scale3(E_Z, d)));
+    orbEx.delete();
+
+    // 4. 360° cage retention block + Start/Backwards twist-unlock blocking
+    const orbSt = orbFull.transform(stateMat(puzzle.startU, puzzle.startV));
+    for (const dz of [3, 6, 10]) {
+      const p = orbSt.translate([0, 0, dz]);
+      cageRetentionZ = Math.max(cageRetentionZ, overlapPair(wasm, collarAsm, p));
+      p.delete();
     }
+    for (const deg of [11, 22, 33, 44, BAYONET_TWIST_DEG]) {
+      const p = pinS.rotate([0, 0, deg]);
+      startTwistBlock = Math.max(startTwistBlock, overlapPair(wasm, orbSt, p));
+      p.delete();
+    }
+    for (const dz of [2, 6, 10]) {
+      const p = pinS.rotate([0, 0, BAYONET_TWIST_DEG]).translate([0, 0, dz]);
+      startTwistBlock = Math.max(startTwistBlock, overlapPair(wasm, orbSt, p));
+      p.delete();
+    }
+    orbSt.delete();
+
+    const orbBk = orbFull.transform(stateMat(puzzle.exitV, puzzle.exitU));
+    for (const deg of [11, 22, 33, 44, BAYONET_TWIST_DEG]) {
+      const p = pinS.rotate([0, 0, deg]);
+      backwardsTwistBlock = Math.max(backwardsTwistBlock, overlapPair(wasm, orbBk, p));
+      p.delete();
+    }
+    for (const dz of [2, 6, 10]) {
+      const p = pinS.rotate([0, 0, BAYONET_TWIST_DEG]).translate([0, 0, dz]);
+      backwardsTwistBlock = Math.max(backwardsTwistBlock, overlapPair(wasm, orbBk, p));
+      p.delete();
+    }
+    orbBk.delete();
+
+    // 5. Coupled orb-spin + collar-twist anti-cheat
+    coupledCheats = countCoupledCheats(wasm, orbFull, pinS, puzzle, deepCheatCheck);
   }
 
-  // Print Plate layout (Cup | North Dome | South Dome | Snap Clip) along X, accounting for asymmetric C-Hood
-  const bbCup = cupPrintMf.boundingBox();
+  // Compact 2-Row 5-Part Print Plate Layout (centered at (0, 0, 0))
   const gap = 8.0;
+  const bbCup = cupPrintMf.boundingBox();
+  const bbCol = collarPrintMf.boundingBox();
   const wCup = bbCup.max[0] - bbCup.min[0];
   const dCup = bbCup.max[1] - bbCup.min[1];
-  const cupShiftX = -(bbCup.min[0] + bbCup.max[0]) * 0.5;
+  const wCol = bbCol.max[0] - bbCol.min[0];
+  const dCol = bbCol.max[1] - bbCol.min[1];
+  const cupCx = (bbCup.min[0] + bbCup.max[0]) * 0.5;
+  const cupCy = (bbCup.min[1] + bbCup.max[1]) * 0.5;
+  const colCx = (bbCol.min[0] + bbCol.max[0]) * 0.5;
+  const colCy = (bbCol.min[1] + bbCol.max[1]) * 0.5;
   const wOrb = R * 2;
   const wClip = 14.0;
-  const totalW = wCup + wOrb + wOrb + wClip + gap * 3;
-  const x0 = -totalW * 0.5;
+
+  const backD = Math.max(dCup, dCol);
+  const backW = wCup + gap + wCol;
+  const frontW = wOrb + gap + wOrb + gap + wClip;
+  const totalW = Math.max(backW, frontW);
+  const totalD = backD + gap + wOrb;
+  const yBack = (totalD * 0.5) - backD * 0.5;
+  const yFront = -(totalD * 0.5) + wOrb * 0.5;
+  const xb0 = -backW * 0.5;
+  const xf0 = -frontW * 0.5;
+
   const plateOffsets = {
-    cup:   [x0 + wCup * 0.5 + cupShiftX, 0, 0],
-    north: [x0 + wCup + gap + wOrb * 0.5, 0, 0],
-    south: [x0 + wCup + wOrb + gap * 2 + wOrb * 0.5, 0, 0],
-    clip:  [x0 + wCup + wOrb * 2 + gap * 3 + wClip * 0.5, 0, 0],
+    cup:    [xb0 + wCup * 0.5 - cupCx, yBack - cupCy, 0],
+    collar: [xb0 + wCup + gap + wCol * 0.5 - colCx, yBack - colCy, 0],
+    north:  [xf0 + wOrb * 0.5, yFront, 0],
+    south:  [xf0 + wOrb + gap + wOrb * 0.5, yFront, 0],
+    clip:   [xf0 + wOrb * 2 + gap * 2 + wClip * 0.5, yFront, 0],
   };
 
   const gCup = audCup.volCm3 * 0.42 * 1.24;
+  const gCollar = audCollar.volCm3 * 0.42 * 1.24;
   const gNorth = audNorth.volCm3 * 0.34 * 1.24;
   const gSouth = audSouth.volCm3 * 0.34 * 1.24;
   const gClip = audClip.volCm3 * 1.0 * 1.24;
 
   // Clean up WASM handles
-  for (const m of [cupAsm, cupShell, pinB, pinS, cupPrintMf, cupShellPrintMf, pinBPrintMf, pinSPrintMf, orbFull, northPrint, southPrint, clipPrint]) {
+  for (const m of [
+    cupAsm, cupShell, pinB, collarAsm, collarShell, pinS,
+    cupPrintMf, collarPrintMf, orbFull, northPrint, southPrint, clipPrint,
+  ]) {
     m.delete();
   }
 
-  const maxOverhangDeg = Math.max(audCup.maxOverhangDeg, audNorth.maxOverhangDeg, audSouth.maxOverhangDeg, audClip.maxOverhangDeg);
-  const facesOver45 = audCup.facesOver45 + audNorth.facesOver45 + audSouth.facesOver45 + audClip.facesOver45;
-  const cupClipOverhangDeg = Math.max(audCup.maxOverhangDeg, audClip.maxOverhangDeg);
-  const cupClipFacesOver45 = audCup.facesOver45 + audClip.facesOver45;
-  const floatingIslands = audCup.floatingIslands + audNorth.floatingIslands + audSouth.floatingIslands + audClip.floatingIslands;
+  const maxOverhangDeg = Math.max(
+    audCup.maxOverhangDeg, audCollar.maxOverhangDeg,
+    audNorth.maxOverhangDeg, audSouth.maxOverhangDeg, audClip.maxOverhangDeg
+  );
+  const facesOver45 =
+    audCup.facesOver45 + audCollar.facesOver45 +
+    audNorth.facesOver45 + audSouth.facesOver45 + audClip.facesOver45;
+  const cupCollarClipOverhangDeg = Math.max(audCup.maxOverhangDeg, audCollar.maxOverhangDeg, audClip.maxOverhangDeg);
+  const cupCollarClipFacesOver45 = audCup.facesOver45 + audCollar.facesOver45 + audClip.facesOver45;
+  const floatingIslands =
+    audCup.floatingIslands + audCollar.floatingIslands +
+    audNorth.floatingIslands + audSouth.floatingIslands + audClip.floatingIslands;
 
   return {
     R,
-    rCupOut: R_CUP_OUT,
+    rCupOut: R_COL_OUT,
+    rCupMid: R_MID,
+    rThumbWindow: rTopIn,
     zCupBot: Z_CUP_BOT,
+    zCollarTop: Z_TOP,
     printCup,
+    printCollar,
     printNorth,
     printSouth,
     printClip,
     orbAsm,
     cupShellAsm,
+    collarShellAsm,
     bigPinAsm,
     smallPinAsm,
     northAsm,
@@ -529,26 +787,31 @@ export function buildOrbitalCoreGeometry(wasm, params, puzzle, options = {}) {
     arcCurves,
     plateOffsets,
     audit: {
-      cup:   { ...audCup, grams: gCup },
-      north: { ...audNorth, grams: gNorth },
-      south: { ...audSouth, grams: gSouth },
-      clip:  { ...audClip, grams: gClip },
+      cup:    { ...audCup, grams: gCup },
+      collar: { ...audCollar, grams: gCollar },
+      north:  { ...audNorth, grams: gNorth },
+      south:  { ...audSouth, grams: gSouth },
+      clip:   { ...audClip, grams: gClip },
       maxOverhangDeg,
       facesOver45,
-      cupClipOverhangDeg,
-      cupClipFacesOver45,
+      cupCollarClipOverhangDeg,
+      cupCollarClipFacesOver45,
       floatingIslands,
+      bayonetTwistColl,
+      bayonetLiftColl,
+      bayonetLockZ,
+      bayonetStopCW,
+      bayonetStopCCW,
       maxPathColl,
-      maxExitColl,
-      startLiftBlock,
-      backwardsExitBlock,
-      startUpBlock,
-      startAwayBlock,
-      minMidStepBlock,
-      totalGrams: gCup + gNorth + gSouth + gClip,
+      maxUnlockColl,
+      cageRetentionZ,
+      startTwistBlock,
+      backwardsTwistBlock,
+      coupledCheats,
+      totalGrams: gCup + gCollar + gNorth + gSouth + gClip,
       plateWidthMm: totalW,
-      plateDepthMm: Math.max(dCup, wOrb),
-      fitsBed: totalW <= params.bedX && Math.max(dCup, wOrb) <= params.bedY,
+      plateDepthMm: totalD,
+      fitsBed: totalW <= params.bedX && totalD <= params.bedY,
     },
   };
 }

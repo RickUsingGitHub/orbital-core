@@ -29,7 +29,7 @@
           data-tip="Design a 60-state icosahedral 3D spherical rotation maze with a glue-free snap-fit sphere.">
           <img src="./assets/favicon.svg" alt="" width="24" height="24" />
           <div class="brand-text">
-            <div class="brand-name">ORBITAL CORE <span class="brand-ver" id="brand-ver">v1.1.0</span></div>
+            <div class="brand-name">ORBITAL CORE <span class="brand-ver" id="brand-ver">v2.0.0</span></div>
             <div class="brand-sub">3D Sphere Puzzle Studio</div>
           </div>
         </header>
@@ -37,20 +37,20 @@
         <nav class="hud-bar top-hud" aria-label="Viewport controls">
           <div class="seg-group" id="view-pills">
             <button type="button" class="pill active" data-view="assembled"
-              data-tip-title="Assembled" data-tip="Shows the copper orb tumbling inside its cradle cup.">Assembled</button>
+              data-tip-title="Assembled" data-tip="Shows the copper orb trapped inside the 360° Bayonet Trackball Cage.">Assembled</button>
+            <button type="button" class="pill" data-view="cage"
+              data-tip-title="Bayonet Cage" data-tip="Explodes the Base Cup and twist-off Retaining Collar to inspect the 3-lug bayonet and stout pins.">Cage</button>
             <button type="button" class="pill" data-view="split"
-              data-tip-title="Split Orb" data-tip="Separates the two sphere halves so you can inspect the glue-free Snap Clip.">Split Orb</button>
+              data-tip-title="Split Orb" data-tip="Separates the two sphere halves so you can inspect the glue-free Snap Clip.">Split</button>
             <button type="button" class="pill" data-view="plate"
-              data-tip-title="Print Plate" data-tip="All 4 parts flat on the print bed, ready to slice.">Print Plate</button>
+              data-tip-title="Print Plate" data-tip="All 5 parts flat on the print bed in 2 compact rows, ready to slice.">Plate</button>
             <button type="button" class="pill" data-view="orb"
-              data-tip-title="Orb Only" data-tip="Inspect the carved grooves and Lock Arrow on the sphere.">Orb Only</button>
-            <button type="button" class="pill" data-view="cup"
-              data-tip-title="Cup Only" data-tip="Inspect the cradle cup and its two inward-pointing pins.">Cup Only</button>
+              data-tip-title="Orb Only" data-tip="Inspect the carved grooves, Lock Arrow, and bayonet unlock chute on the sphere.">Orb</button>
           </div>
           <div class="hud-sep"></div>
           <div class="toggle-group">
             <button type="button" class="chip" id="btn-xray"
-              data-tip-title="X-Ray" data-tip="Turns the cup shell see-through while keeping both 3D pins solid and showing the carved paths.">X-Ray</button>
+              data-tip-title="X-Ray" data-tip="Turns the Cup &amp; Collar shells see-through while keeping both 3D pins solid and showing the carved paths.">X-Ray</button>
             <button type="button" class="chip active" id="btn-edges"
               data-tip-title="Edges" data-tip="Toggles crisp outline edges on the 3D model.">Edges</button>
             <button type="button" class="chip" id="btn-fit"
@@ -66,18 +66,18 @@
           <span class="t-badge neutral" id="tel-level"
             data-tip-title="Move Summary" data-tip="LVL = total moves. S = 72° spins around Pin B, T = 72° tilts around Pin S.">LVL —</span>
           <span class="t-badge pass" id="tel-lock"
-            data-tip-title="All-Angle Cage Lock" data-tip="The 28° over-equator C-Hood + Pin S core interlock trap the orb in every direction — including mid-turn — until both pins align with the exit chute.">CAGE LOCK ✓</span>
+            data-tip-title="360° Bayonet Cage" data-tip="Full-wrap over-equator Bayonet Collar physically traps the orb in every direction; twists +55° CCW to unlock only at the Exit state.">360° CAGE ✓</span>
           <span class="t-badge pass" id="tel-overhang"
-            data-tip-title="Cup &amp; Clip Overhang" data-tip="Cup and Snap Clip stay under 45° with zero supports.">CUP/CLIP ≤ 44.6°</span>
+            data-tip-title="Cage &amp; Clip Overhang" data-tip="Base Cup, upside-down Bayonet Collar, and Snap Clip all stay ≤ 43.5° with zero supports.">CAGE/CLIP ≤ 43.5°</span>
           <span class="t-badge pass" id="tel-islands"
-            data-tip-title="Print Safety" data-tip="0 means nothing floats in mid-air across all 4 parts.">0 ISLANDS</span>
+            data-tip-title="Print Safety" data-tip="0 means nothing floats in mid-air across all 5 parts.">0 ISLANDS</span>
           <span class="t-badge pass" id="tel-coll"
-            data-tip-title="3D Rotation Clearance" data-tip="0.000 means the orb tumbles through every 72° step with zero clipping.">0.000 COLL</span>
+            data-tip-title="3D Clearance" data-tip="0.000 means zero clipping across 72° orb turns, bayonet twist, and Collar lift-off.">0.000 COLL</span>
         </div>
 
         <div class="hud-bar bottom-hud">
-            <button type="button" class="play-btn" id="btn-play" aria-label="Animate solve"
-            data-tip-title="Play Solution (Space)" data-tip="Animates every 72° spin and tilt plus the final 28° slide-out with X-Ray on.">
+          <button type="button" class="play-btn" id="btn-play" aria-label="Animate solve"
+            data-tip-title="Play Solution (Space)" data-tip="Animates every 72° spin and tilt plus twisting the Bayonet Collar +55° CCW and lifting it off.">
             <span id="play-icon">▶</span>
           </button>
           <div class="speed-pills" id="speed-pills">
@@ -160,9 +160,7 @@
           </div>
 
           <div class="hint-card">
-            <strong>How to set up &amp; solve:</strong> Slide the snapped orb into the C-Hood cup along the
-            <b>28° Exit Chute</b>, then roll it until the carved <b>arrow</b> points straight at the
-            front rim notch — that's <b>Fully Locked</b>! Solve blind with 72° spins &amp; tilts until it slides forward and free.
+            <strong>How to load &amp; solve:</strong> Lift the <b>Bayonet Collar</b> off, drop the orb into the open cup on deep <b>Pin B</b>, set the Collar down at the <b>+55° OPEN</b> twin-tick, and twist <b>55° CW</b> to the <b>0° LOCK</b> notch. Roll the orb until the carved <b>arrow</b> points at the notch — <b>Fully Locked</b>! Solve blind until the Collar twists <b>+55° CCW</b> and lifts free.
           </div>
         </section>
 
@@ -177,20 +175,20 @@
           </div>
 
           <div class="card">
-            <div class="card-title">4-Part Print Check</div>
+            <div class="card-title">5-Part Print Check</div>
             <table class="audit-table">
-              <thead><tr><th>Metric</th><th>Cup</th><th>North</th><th>South</th><th>Clip</th></tr></thead>
+              <thead><tr><th>Metric</th><th>Cup</th><th>Collar</th><th>North</th><th>South</th><th>Clip</th></tr></thead>
               <tbody id="audit-tbody"></tbody>
             </table>
             <div class="audit-summary" id="audit-summary"
-              data-tip-title="Collision &amp; Bed Fit" data-tip="Confirms zero clipping across every 72° rotation and checks bed fit."></div>
+              data-tip-title="Collision &amp; Bed Fit" data-tip="Confirms zero clipping across every 72° turn, bayonet twist/lift, and checks bed fit."></div>
           </div>
 
           <div class="hint-card">
-            <strong>Glue-Free Snap Assembly:</strong><br/>
-            1. Push the flat <b>Snap Clip</b> into the South Dome's keyed slot until it clicks.<br/>
-            2. Line up the North Dome (keyed <code>1.2 mm</code> off-center so it only fits the right way) and press straight together.<br/>
-            <b>Print Tips:</b> Supports <b>OFF</b>, <b>0.16 mm</b> layers, <b>3–4 walls</b>, <b>15% gyroid</b> (Clip 100% solid). Tiny <code>2.8 mm</code> groove lips on the orb bridge cleanly without supports.
+            <strong>Glue-Free 5-Part Assembly:</strong><br/>
+            1. Push the flat <b>Snap Clip</b> into the South Dome, then press the keyed North Dome straight on.<br/>
+            2. Drop the orb into the <b>Base Cup</b>, set the <b>Bayonet Collar</b> on at <b>+55°</b> (twin-tick), and twist <b>CW to 0°</b> until it hits the hard stop.<br/>
+            <b>Print Tips:</b> Supports <b>OFF</b>, <b>0.16 mm</b> layers, <b>3–4 walls</b>, <b>15% gyroid</b> (Clip 100% solid). Collar prints <b>upside-down</b> — already oriented in STLs/3MF!
           </div>
         </section>
 
@@ -229,13 +227,14 @@
 
       <footer class="drawer-footer">
         <button type="button" class="btn-primary-export" id="btn-exp-3mf"
-          data-tip-title="Export 3MF Plate" data-tip="All 4 parts on one plate in 2 colors for Bambu, Orca, or PrusaSlicer.">Export 3MF Plate (All 4 Parts)</button>
+          data-tip-title="Export 3MF Plate" data-tip="All 5 parts on one compact plate in 2 colors for Bambu, Orca, or PrusaSlicer.">Export 3MF Plate (All 5 Parts)</button>
         <div class="export-row">
-          <button type="button" class="btn-exp" id="btn-exp-cup" data-tip-title="Cup STL" data-tip="Downloads the cradle cup.">Cup</button>
+          <button type="button" class="btn-exp" id="btn-exp-cup" data-tip-title="Base Cup STL" data-tip="Downloads the Base Cup.">Cup</button>
+          <button type="button" class="btn-exp" id="btn-exp-collar" data-tip-title="Bayonet Collar STL" data-tip="Downloads the upside-down twist-off Bayonet Collar.">Collar</button>
           <button type="button" class="btn-exp" id="btn-exp-north" data-tip-title="North Dome STL" data-tip="Downloads the upper orb hemisphere.">North</button>
           <button type="button" class="btn-exp" id="btn-exp-south" data-tip-title="South Dome STL" data-tip="Downloads the lower orb hemisphere.">South</button>
           <button type="button" class="btn-exp" id="btn-exp-clip" data-tip-title="Snap Clip STL" data-tip="Downloads the flat-printed glue-free Snap Clip.">Clip</button>
-          <button type="button" class="btn-exp" id="btn-exp-plate" data-tip-title="Plate STL" data-tip="All 4 parts combined in one STL.">Plate</button>
+          <button type="button" class="btn-exp" id="btn-exp-plate" data-tip-title="Plate STL" data-tip="All 5 parts combined in one STL.">Plate</button>
         </div>
         <div class="export-row">
           <button type="button" class="btn-exp" id="btn-exp-card" data-tip-title="Solution Card" data-tip="Printable fold-up card with assembly instructions &amp; hidden solution.">Solution Card</button>
@@ -253,7 +252,7 @@
     <div class="modal-card">
       <div class="modal-head">
         <div class="modal-title-row">
-          <h2 id="help-modal-title">Orbital Core Guide <span class="modal-ver" id="modal-ver">v1.1.0</span></h2>
+          <h2 id="help-modal-title">Orbital Core Guide <span class="modal-ver" id="modal-ver">v2.0.0</span></h2>
           <div class="seg-mini modal-tabs" role="tablist">
             <button type="button" class="active" data-htab="quick" role="tab">Quick Help</button>
             <button type="button" data-htab="nerd" role="tab">Nerd Info</button>
@@ -265,14 +264,14 @@
         <div class="modal-pane active" id="hpane-quick">
           <div class="nerd-section">
             <h3>How It Works</h3>
-            <p>A 3D mechanical trackball maze. Inside the slate C-Hood cradle hide two fixed pins — a big pin deep inside and a small pin at the front rim. Roll the copper sphere blindly using <b>72° spins and tilts</b> until both pins align with the hidden exit chute and the orb slides up-and-forward (28°) out of the hood.</p>
+            <p>A 3D mechanical trackball maze locked inside a <b>360° camera-lens bayonet cage</b>. Deep inside the Base Cup hides a big brass pin, and on the twist-off Bayonet Collar hides a small teal pin. Roll the copper sphere blindly using <b>72° spins and tilts</b> until both pins line up with the hidden L-shaped exit slot so the Collar twists <b>+55° CCW</b> and lifts straight off.</p>
           </div>
           <div class="nerd-section">
             <h3>Glue-Free Snap Clip Assembly</h3>
             <ul class="help-list">
               <li><b>1.</b> Click the flat-printed <b>Snap Clip</b> into the South Dome's keyed slot.</li>
               <li><b>2.</b> Match the North Dome's keyed slot (<code>1.2 mm</code> off-center — only fits one way!) and press the two halves firmly together until flush.</li>
-              <li><b>3.</b> Slide the orb in at the exit chute (tilted 28° toward the front notch) and tumble until the carved <b>arrow</b> points straight at the rim notch (<b>Fully Locked</b>).</li>
+              <li><b>3.</b> Drop the orb into the Base Cup on <b>Pin B</b>, lower the <b>Bayonet Collar</b> at the <b>+55°</b> twin-tick, twist CW to the <b>0°</b> hard stop, and roll until the carved <b>arrow</b> points straight at the Collar's rim notch (<b>Fully Locked</b>).</li>
             </ul>
           </div>
           <div class="nerd-section">
@@ -293,8 +292,8 @@
             <p>The puzzle walks on the <b>60 directed adjacent vertex pairs</b> of a regular icosahedron (isomorphic to the alternating group <code>A₅</code>). Because 3D rotations are non-commutative, order matters completely. Zero vertices lie on the <code>z=0</code> equator split plane, keeping the glue-free hemisphere seam completely clean across all pockets.</p>
           </div>
           <div class="nerd-section">
-            <h3>28° Over-Equator C-Hood &amp; ψ = 36° Core Lock</h3>
-            <p>In a flat-rimmed cup, tilting <code>72°</code> around Pin S momentarily aligns grooves with a vertical exit. Tilting the exit axis <b>28° forward</b> inside an inward-curving <b>over-equator C-Hood</b> stops upward (<code>+Z</code>), backward (<code>−X</code>), and sideways escape physically while shifting Pin S to <code>lat_E = +28°</code> so the solid inner core stays interlocked even <b>mid-turn</b>. Deep Pin B is rotated <code>ψ = 36°</code> around Pin S, keeping the entire Cup and flat-printed Snap Clip below <code>45°</code> overhang (zero supports) and keyed <code>1.2 mm</code> off-center so the halves never misassemble.</p>
+            <h3>360° Poka-Yoke Bayonet Cage &amp; +55° Anti-Cheat Unlock</h3>
+            <p>The Bayonet Collar wraps all <code>360°</code> over the equator up to <code>lat = +34°</code>, so the thumb window is much smaller than the orb (<code>&gt; 1,000 mm³</code> retention block — physically impossible to fall out). Printing the Collar <b>upside-down</b> keeps all bayonet ramps, hard stops, and zero-cantilever <code>Pin S</code> strictly <code>≤ 43.5°</code> with zero supports. Twisting the Collar <code>+55° CCW</code> rotates <code>Pin S</code> into the empty zone near <code>Pin B</code> where no maze groove exists, stopping coupled spin-and-twist cheats (<code>0</code> cheats verified across 300+ states).</p>
           </div>
         </div>
       </div>

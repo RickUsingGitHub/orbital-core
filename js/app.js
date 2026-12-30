@@ -132,7 +132,10 @@ function updateStepReadout() {
     tag.textContent = "LOCKED";
     tag.className = "dir-tag";
   } else if (cur >= maxS) {
-    tag.textContent = "SLIDE OUT";
+    tag.textContent = "LIFT COLLAR";
+    tag.className = "dir-tag lift";
+  } else if (state.step > state.puzzle.turns + 0.02) {
+    tag.textContent = state.step <= state.puzzle.turns + 0.5 ? "TWIST +55°" : "LIFT COLLAR";
     tag.className = "dir-tag lift";
   } else {
     const st = state.puzzle.steps[Math.min(cur - 1, state.puzzle.steps.length - 1)];
@@ -150,19 +153,20 @@ function updateReadouts(buildMs = 0) {
   $("build-meta").textContent = `Seed ${state.params.seed} · LVL ${pz.turns}${state.lastSearchInfo} · ${buildMs.toFixed(0)} ms`;
   $("tel-level").textContent = `LVL ${pz.turns} · ${pz.nSpin}S / ${pz.nTilt}T`;
 
-  const locked = a.startLiftBlock > 8 && a.backwardsExitBlock > 8 && a.minMidStepBlock > 4 && a.startUpBlock > 100 && a.startAwayBlock > 50;
-  $("tel-lock").textContent = locked ? "CAGE LOCK ✓" : "CHECK LOCK";
+  const locked = a.cageRetentionZ > 900 && a.bayonetLockZ > 100 && a.startTwistBlock > 4 && a.backwardsTwistBlock > 4 && a.coupledCheats === 0;
+  $("tel-lock").textContent = locked ? "360° CAGE ✓" : "CHECK LOCK";
   $("tel-lock").className = "t-badge " + (locked ? "pass" : "warn");
 
-  const ohOk = a.cupClipFacesOver45 === 0;
-  $("tel-overhang").textContent = `CUP/CLIP ≤ ${a.cupClipOverhangDeg.toFixed(1)}° ${ohOk ? "✓" : "⚠"}`;
+  const ohOk = a.cupCollarClipFacesOver45 === 0;
+  $("tel-overhang").textContent = `CAGE/CLIP ≤ ${a.cupCollarClipOverhangDeg.toFixed(1)}° ${ohOk ? "✓" : "⚠"}`;
   $("tel-overhang").className = "t-badge " + (ohOk ? "pass" : "warn");
 
   $("tel-islands").textContent = `${a.floatingIslands} ISLANDS ${a.floatingIslands === 0 ? "✓" : "⚠"}`;
   $("tel-islands").className = "t-badge " + (a.floatingIslands === 0 ? "pass" : "warn");
 
-  const collOk = a.maxPathColl === 0 && a.maxExitColl === 0;
-  $("tel-coll").textContent = `${a.maxPathColl.toFixed(3)} COLL ${collOk ? "✓" : "⚠"}`;
+  const collOk = a.maxPathColl === 0 && a.maxUnlockColl === 0 && a.bayonetTwistColl === 0 && a.bayonetLiftColl === 0;
+  const worstColl = Math.max(a.maxPathColl, a.maxUnlockColl, a.bayonetTwistColl, a.bayonetLiftColl);
+  $("tel-coll").textContent = `${worstColl.toFixed(3)} COLL ${collOk ? "✓" : "⚠"}`;
   $("tel-coll").className = "t-badge " + (collOk ? "pass" : "warn");
 
   const slider = $("step-slider");
@@ -171,21 +175,21 @@ function updateReadouts(buildMs = 0) {
   slider.value = String(state.step);
   updateStepReadout();
 
-  $("size-note").textContent = `Orb Ø${(g.R * 2).toFixed(0)} mm · Cup Ø${(g.rCupOut * 2).toFixed(0)} mm · Glue-Free Keyed Snap Clip`;
+  $("size-note").textContent = `Orb Ø${(g.R * 2).toFixed(0)} mm · Cage Ø${(g.rCupOut * 2).toFixed(0)} mm · Window Ø${(g.rThumbWindow * 2).toFixed(0)} mm`;
 
   $("audit-tbody").innerHTML = `
-    <tr data-tip-title="Max Overhang" data-tip="Cup and Clip stay ≤ 44.5° (supports OFF). Orb halves have shallow 2.8 mm groove lips that bridge cleanly without supports."><td>Overhang</td><td class="${a.cup.facesOver45 === 0 ? "good" : "bad"}">${a.cup.maxOverhangDeg.toFixed(1)}°</td><td class="note">${a.north.maxOverhangDeg.toFixed(0)}°</td><td class="note">${a.south.maxOverhangDeg.toFixed(0)}°</td><td class="good">${a.clip.maxOverhangDeg.toFixed(1)}°</td></tr>
-    <tr data-tip-title="Floating Islands" data-tip="Should be 0 on every part so nothing floats in mid-air."><td>Islands</td><td class="${a.cup.floatingIslands === 0 ? "good" : "bad"}">${a.cup.floatingIslands}</td><td class="${a.north.floatingIslands === 0 ? "good" : "bad"}">${a.north.floatingIslands}</td><td class="${a.south.floatingIslands === 0 ? "good" : "bad"}">${a.south.floatingIslands}</td><td class="${a.clip.floatingIslands === 0 ? "good" : "bad"}">${a.clip.floatingIslands}</td></tr>
-    <tr data-tip-title="Solid Pieces" data-tip="Should be 1 solid manifold body per part."><td>Solids</td><td class="${a.cup.comps === 1 ? "good" : "bad"}">${a.cup.comps}</td><td class="${a.north.comps === 1 ? "good" : "bad"}">${a.north.comps}</td><td class="${a.south.comps === 1 ? "good" : "bad"}">${a.south.comps}</td><td class="${a.clip.comps === 1 ? "good" : "bad"}">${a.clip.comps}</td></tr>
-    <tr data-tip-title="Volume" data-tip="Exact solid volume of each printed part."><td>Vol (cm³)</td><td>${a.cup.volCm3.toFixed(1)}</td><td>${a.north.volCm3.toFixed(1)}</td><td>${a.south.volCm3.toFixed(1)}</td><td>${a.clip.volCm3.toFixed(1)}</td></tr>
-    <tr data-tip-title="Height" data-tip="Print height flat on the build plate."><td>Z (mm)</td><td>${a.cup.bbox[2].toFixed(1)}</td><td>${a.north.bbox[2].toFixed(1)}</td><td>${a.south.bbox[2].toFixed(1)}</td><td>${a.clip.bbox[2].toFixed(1)}</td></tr>
+    <tr data-tip-title="Max Overhang" data-tip="Cup, upside-down Collar, and Clip stay ≤ 43.5° (supports OFF). Orb halves bridge tiny 2.8 mm groove lips cleanly."><td>Overhang</td><td class="${a.cup.facesOver45 === 0 ? "good" : "bad"}">${a.cup.maxOverhangDeg.toFixed(1)}°</td><td class="${a.collar.facesOver45 === 0 ? "good" : "bad"}">${a.collar.maxOverhangDeg.toFixed(1)}°</td><td class="note">${a.north.maxOverhangDeg.toFixed(0)}°</td><td class="note">${a.south.maxOverhangDeg.toFixed(0)}°</td><td class="good">${a.clip.maxOverhangDeg.toFixed(1)}°</td></tr>
+    <tr data-tip-title="Floating Islands" data-tip="Should be 0 on every part so nothing floats in mid-air."><td>Islands</td><td class="${a.cup.floatingIslands === 0 ? "good" : "bad"}">${a.cup.floatingIslands}</td><td class="${a.collar.floatingIslands === 0 ? "good" : "bad"}">${a.collar.floatingIslands}</td><td class="${a.north.floatingIslands === 0 ? "good" : "bad"}">${a.north.floatingIslands}</td><td class="${a.south.floatingIslands === 0 ? "good" : "bad"}">${a.south.floatingIslands}</td><td class="${a.clip.floatingIslands === 0 ? "good" : "bad"}">${a.clip.floatingIslands}</td></tr>
+    <tr data-tip-title="Solid Pieces" data-tip="Should be 1 solid manifold body per part."><td>Solids</td><td class="${a.cup.comps === 1 ? "good" : "bad"}">${a.cup.comps}</td><td class="${a.collar.comps === 1 ? "good" : "bad"}">${a.collar.comps}</td><td class="${a.north.comps === 1 ? "good" : "bad"}">${a.north.comps}</td><td class="${a.south.comps === 1 ? "good" : "bad"}">${a.south.comps}</td><td class="${a.clip.comps === 1 ? "good" : "bad"}">${a.clip.comps}</td></tr>
+    <tr data-tip-title="Volume" data-tip="Exact solid volume of each printed part."><td>Vol (cm³)</td><td>${a.cup.volCm3.toFixed(1)}</td><td>${a.collar.volCm3.toFixed(1)}</td><td>${a.north.volCm3.toFixed(1)}</td><td>${a.south.volCm3.toFixed(1)}</td><td>${a.clip.volCm3.toFixed(1)}</td></tr>
+    <tr data-tip-title="Height" data-tip="Print height flat on the build plate."><td>Z (mm)</td><td>${a.cup.bbox[2].toFixed(1)}</td><td>${a.collar.bbox[2].toFixed(1)}</td><td>${a.north.bbox[2].toFixed(1)}</td><td>${a.south.bbox[2].toFixed(1)}</td><td>${a.clip.bbox[2].toFixed(1)}</td></tr>
   `;
   $("audit-summary").innerHTML =
-    `Path overlap: <strong style="color:${collOk ? "var(--teal)" : "var(--warn)"}">${a.maxPathColl.toFixed(4)} mm³</strong> · ` +
+    `Overlap: <strong style="color:${collOk ? "var(--teal)" : "var(--warn)"}">${worstColl.toFixed(4)} mm³</strong> · ` +
     `Est. PLA: <strong>~${a.totalGrams.toFixed(0)} g</strong> · ` +
     `Plate: <strong>${a.plateWidthMm.toFixed(0)}×${a.plateDepthMm.toFixed(0)} mm</strong> (${a.fitsBed ? "fits 256 bed" : "check bed"})`;
 
-  $("moves-fwd").textContent = pz.moves.map((m, i) => `${i + 1}. ${m}`).join("  ·  ") + `  ·  ${pz.moves.length + 1}. Slide Out!`;
+  $("moves-fwd").textContent = pz.moves.map((m, i) => `${i + 1}. ${m}`).join("  ·  ") + `  ·  ${pz.moves.length + 1}. Twist Collar +55° & Lift Off!`;
   $("moves-rev").textContent = pz.reverseMoves.map((m, i) => `${i + 1}. ${m}`).join("  ·  ");
 
   try { history.replaceState(null, "", paramsToHash(state.params)); } catch (_) {}
@@ -263,13 +267,14 @@ function renderNerdLiveStats() {
     ["Reachable States", `${pz.reachable} / 60`],
     ["Move Mix", `${pz.nSpin} Spin / ${pz.nTilt} Tilt`],
     ["Dead Ends / Max Deg", `${pz.deadEnds} / deg ≤ ${pz.maxDeg}`],
-    ["C-Hood Exit Axis", "28° (+X/+Z)"],
+    ["Bayonet Twist", "+55° CCW (3-lug)"],
+    ["Thumb Window Ø", `Ø${(g.rThumbWindow * 2).toFixed(1)} mm`],
     ["Pin B Frame", "ψ = 36° (43.6° tilt)"],
-    ["Exit-V Narrow Only", pz.exitVIsNarrow ? "YES ✓" : "NO"],
-    ["Core / Mid-Turn Lock", `${a.startLiftBlock.toFixed(1)} / ${a.minMidStepBlock.toFixed(1)} mm³`],
-    ["Up / Away Hood Block", `${a.startUpBlock.toFixed(0)} / ${a.startAwayBlock.toFixed(0)} mm³`],
-    ["Backwards Exit Block", `${a.backwardsExitBlock.toFixed(1)} mm³`],
-    ["Orb / Cup Ø", `Ø${(g.R * 2).toFixed(0)} / Ø${(g.rCupOut * 2).toFixed(0)} mm`],
+    ["Bayonet Lock Z", `${a.bayonetLockZ.toFixed(0)} mm³`],
+    ["360° Cage Block", `${a.cageRetentionZ.toFixed(0)} mm³`],
+    ["Twist / Lift Coll", `${a.bayonetTwistColl.toFixed(4)} / ${a.bayonetLiftColl.toFixed(4)}`],
+    ["Coupled Cheats", `${a.coupledCheats}`],
+    ["Orb / Cage Ø", `Ø${(g.R * 2).toFixed(0)} / Ø${(g.rCupOut * 2).toFixed(0)} mm`],
   ];
   el.innerHTML = rows.map(([k, v]) => `<div class="nerd-stat"><span>${k}</span><strong>${v}</strong></div>`).join("");
 }
@@ -478,8 +483,12 @@ function wireUI() {
 
   const baseName = () => `${state.params.name}_${state.params.mode}_s${state.params.seed}`;
   $("btn-exp-cup").addEventListener("click", () => {
-    triggerDownload(buildBinarySTL(state.geom.printCup.verts, state.geom.printCup.indices, "Orbital Core Cup"), `${baseName()}_cup.stl`);
-    toast("Downloaded Cup STL");
+    triggerDownload(buildBinarySTL(state.geom.printCup.verts, state.geom.printCup.indices, "Orbital Core Base Cup"), `${baseName()}_cup.stl`);
+    toast("Downloaded Base Cup STL");
+  });
+  $("btn-exp-collar").addEventListener("click", () => {
+    triggerDownload(buildBinarySTL(state.geom.printCollar.verts, state.geom.printCollar.indices, "Orbital Core Bayonet Collar"), `${baseName()}_collar.stl`);
+    toast("Downloaded Bayonet Collar STL");
   });
   $("btn-exp-north").addEventListener("click", () => {
     triggerDownload(buildBinarySTL(state.geom.printNorth.verts, state.geom.printNorth.indices, "Orbital Core North Dome"), `${baseName()}_north_dome.stl`);
@@ -497,24 +506,26 @@ function wireUI() {
     const o = state.geom.plateOffsets;
     const m = mergeMeshes([
       translateMesh(state.geom.printCup, o.cup),
+      translateMesh(state.geom.printCollar, o.collar),
       translateMesh(state.geom.printNorth, o.north),
       translateMesh(state.geom.printSouth, o.south),
       translateMesh(state.geom.printClip, o.clip),
     ]);
     triggerDownload(buildBinarySTL(m.verts, m.indices, "Orbital Core Plate"), `${baseName()}_plate.stl`);
-    toast("Downloaded 4-Part Plate STL");
+    toast("Downloaded 5-Part Plate STL");
   });
   $("btn-exp-3mf").addEventListener("click", () => {
     const bx = state.params.bedX * 0.5, by = state.params.bedY * 0.5;
     const o = state.geom.plateOffsets;
     const buf = build3MF([
-      { name: "Cradle Cup", verts: state.geom.printCup.verts, indices: state.geom.printCup.indices, colorHex: "#2E3B4E", extruder: 1, offset: [bx + o.cup[0], by, 0] },
-      { name: "North Dome", verts: state.geom.printNorth.verts, indices: state.geom.printNorth.indices, colorHex: "#D88A56", extruder: 2, offset: [bx + o.north[0], by, 0] },
-      { name: "South Dome", verts: state.geom.printSouth.verts, indices: state.geom.printSouth.indices, colorHex: "#D88A56", extruder: 2, offset: [bx + o.south[0], by, 0] },
-      { name: "Snap Clip", verts: state.geom.printClip.verts, indices: state.geom.printClip.indices, colorHex: "#2E3B4E", extruder: 1, offset: [bx + o.clip[0], by, 0] },
+      { name: "Base Cup", verts: state.geom.printCup.verts, indices: state.geom.printCup.indices, colorHex: "#253244", extruder: 1, offset: [bx + o.cup[0], by + o.cup[1], 0] },
+      { name: "Bayonet Collar", verts: state.geom.printCollar.verts, indices: state.geom.printCollar.indices, colorHex: "#3D5675", extruder: 1, offset: [bx + o.collar[0], by + o.collar[1], 0] },
+      { name: "North Dome", verts: state.geom.printNorth.verts, indices: state.geom.printNorth.indices, colorHex: "#D88A56", extruder: 2, offset: [bx + o.north[0], by + o.north[1], 0] },
+      { name: "South Dome", verts: state.geom.printSouth.verts, indices: state.geom.printSouth.indices, colorHex: "#D88A56", extruder: 2, offset: [bx + o.south[0], by + o.south[1], 0] },
+      { name: "Snap Clip", verts: state.geom.printClip.verts, indices: state.geom.printClip.indices, colorHex: "#3D5675", extruder: 1, offset: [bx + o.clip[0], by + o.clip[1], 0] },
     ], `Orbital Core (${baseName()})`);
     triggerDownload(buf, `${baseName()}.3mf`, "model/3mf");
-    toast("Downloaded 4-part 3MF Plate");
+    toast("Downloaded 5-part 3MF Plate");
   });
   $("btn-exp-card").addEventListener("click", () => {
     const canvas = renderSolutionCardCanvas(state.params, state.puzzle, state.geom.audit, (ctx, x, y, w, h) => {
