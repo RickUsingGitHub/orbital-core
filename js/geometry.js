@@ -18,7 +18,7 @@
 
 import {
   BAYONET_TWIST_DEG, ICO_CA, ICO_SA, ICO_VERTS, P_B,
-  cross3, dot3, getOrbPoseAtStep, matFromBasis, matMul, matT, norm3, rotAxisMat, scale3, stateMat, sub3,
+  cross3, dot3, getOrbPoseAtStep, matFromBasis, matMul, matT, matVec, norm3, rotAxisMat, scale3, stateMat, sub3,
 } from "./solver.js";
 
 const TAN45 = Math.tan((44.5 * Math.PI) / 180.0);
@@ -151,25 +151,109 @@ function makePocketCut(wasm, R, clr, vIdx, isWide) {
   return m;
 }
 
-function makeLockEmblemCut(wasm, R, puzzle) {
-  const { CrossSection, Manifold } = wasm;
-  // Lock Arrow at Start's world top (0, 0, +1) pointing toward +X (Collar 0° witness notch!)
+function arrowClearanceMm(pOrb, puzzle, R, clr) {
+  let minClr = Infinity;
+  const fl = 0.50;
+  // 1) Equator split seam z_orb = 0 (keep arrow completely on ONE hemisphere!)
+  minClr = Math.min(minClr, Math.abs(Math.asin(Math.max(-1, Math.min(1, pOrb[2])))) * R);
+
+  // 2) All vertex pockets
+  for (const nw of puzzle.nodeWidths) {
+    const v = ICO_VERTS[nw.node];
+    const rTr = (nw.width === "W" ? R_BIG : R_SM) + clr + fl;
+    minClr = Math.min(minClr, Math.acos(Math.max(-1, Math.min(1, dot3(pOrb, v)))) * R - rTr);
+  }
+
+  // 3) All 72° bowed maze arcs
+  for (const a of puzzle.arcs) {
+    const c = ICO_VERTS[a.center], pA = ICO_VERTS[a.a], pB = ICO_VERTS[a.b];
+    const rTr = (a.width === "W" ? R_BIG : R_SM) + clr + fl;
+    const e1 = norm3(sub3(pA, scale3(c, dot3(c, pA))));
+    const e2 = cross3(c, e1);
+    const angB = Math.atan2(dot3(pB, e2), dot3(pB, e1));
+    let bestDot = -1;
+    for (let i = 0; i <= 12; i++) {
+      const th = (angB * i) / 12;
+      const d = [
+        c[0] * ICO_SA + (e1[0] * Math.cos(th) + e2[0] * Math.sin(th)) * ICO_CA,
+        c[1] * ICO_SA + (e1[1] * Math.cos(th) + e2[1] * Math.sin(th)) * ICO_CA,
+        c[2] * ICO_SA + (e1[2] * Math.cos(th) + e2[2] * Math.sin(th)) * ICO_CA,
+      ];
+      const dp = dot3(pOrb, d);
+      if (dp > bestDot) bestDot = dp;
+    }
+    minClr = Math.min(minClr, Math.acos(Math.max(-1, Math.min(1, bestDot))) * R - rTr);
+  }
+
+  // 4) L-shaped Bayonet Unlock Chute in Exit frame
+  const pEx = matVec(stateMat(puzzle.exitU, puzzle.exitV), pOrb);
+  const rEx = R_SM + clr + fl;
+  let bestExDot = -1;
+  for (let i = 0; i <= 10; i++) {
+    const phi = ((BAYONET_TWIST_DEG * i) / 10) * (Math.PI / 180);
+    const dp = dot3(pEx, [Math.cos(phi), Math.sin(phi), 0]);
+    if (dp > bestExDot) bestExDot = dp;
+  }
+  const phiEx = (BAYONET_TWIST_DEG * Math.PI) / 180;
+  for (let i = 0; i <= 8; i++) {
+    const lat = ((36 * i) / 8) * (Math.PI / 180);
+    const dp = dot3(pEx, [Math.cos(lat) * Math.cos(phiEx), Math.cos(lat) * Math.sin(phiEx), Math.sin(lat)]);
+    if (dp > bestExDot) bestExDot = dp;
+  }
+  minClr = Math.min(minClr, Math.acos(Math.max(-1, Math.min(1, bestExDot))) * R - rEx);
+  return minClr;
+}
+
+function findBestLockArrowSpot(puzzle, R, clr) {
   const M_st_inv = matT(stateMat(puzzle.startU, puzzle.startV));
-  const depth = 0.65;
-  const zTop = R + 1.4;
+  const cands = [[0, 0, 1]];
+  for (const polarDeg of [8, 16, 24, 32, 38]) {
+    const pol = (polarDeg * Math.PI) / 180;
+    const nAz = polarDeg <= 10 ? 12 : 24;
+    for (let k = 0; k < nAz; k++) {
+      const az = (k * 2 * Math.PI) / nAz;
+      cands.push([Math.sin(pol) * Math.cos(az), Math.sin(pol) * Math.sin(az), Math.cos(pol)]);
+    }
+  }
+  let best = null;
+  for (const dw of cands) {
+    const c = arrowClearanceMm(matVec(M_st_inv, dw), puzzle, R, clr);
+    const polarDeg = (Math.acos(Math.min(1, dw[2])) * 180) / Math.PI;
+    const score = c >= 4.2 ? 100 - polarDeg * 0.4 + Math.min(c, 7) * 0.5 : c * 10 - polarDeg * 0.05;
+    if (!best || score > best.score) best = { dw, clr: c, polarDeg, score };
+  }
+  return best;
+}
+
+function makeLockEmblemCut(wasm, R, clr, puzzle, rTopIn, zTop) {
+  const { CrossSection, Manifold } = wasm;
+  // Smart Lock Arrow on unbroken visible copper inside the thumb window, pointing at Collar 0° notch!
+  const spot = findBestLockArrowSpot(puzzle, R, clr);
+  const ez = spot.dw;
+  const target = [rTopIn, 0, zTop];
+  const toNotch = sub3(target, scale3(ez, R));
+  const ex = norm3(sub3(toNotch, scale3(ez, dot3(ez, toNotch))));
+  const ey = cross3(ez, ex);
+
+  const M_st_inv = matT(stateMat(puzzle.startU, puzzle.startV));
+  const depth = 0.72;
+  const zTopCut = R + 1.5;
   const zBot = R - depth;
   const arrowCs = new CrossSection([[
-    [-3.2, -1.0],
-    [0.8, -1.0],
-    [0.8, -2.5],
-    [4.4, 0.0],
-    [0.8, 2.5],
-    [0.8, 1.0],
-    [-3.2, 1.0],
+    [-2.8, -0.85],
+    [0.5, -0.85],
+    [0.5, -2.0],
+    [3.2, 0.0],
+    [0.5, 2.0],
+    [0.5, 0.85],
+    [-2.8, 0.85],
   ]]);
-  const arrow = Manifold.extrude(arrowCs, zTop - zBot).translate([0, 0, zBot]).transform(M_st_inv);
+  const arrow = Manifold.extrude(arrowCs, zTopCut - zBot)
+    .translate([0, 0, zBot])
+    .transform(matFromBasis(ex, ey, ez))
+    .transform(M_st_inv);
   arrowCs.delete();
-  return arrow;
+  return { cut: arrow, clearanceMm: spot.clr, polarDeg: spot.polarDeg };
 }
 
 function makeSnapSocket(wasm, clipFit, offsetX) {
@@ -352,10 +436,14 @@ function buildBayonetCageParts(wasm, R, clr) {
   const colShellRaw = Manifold.revolve(colCs, 72);
   colCs.delete();
 
-  // Crisp 0° V-notch on top outer rim + matching vertical V-tick on the outer skirt!
-  const notchCs = new CrossSection([[[-1.6, 0], [1.6, 0], [0, -1.6 / TAN44]]]);
-  const topNotch = Manifold.extrude(notchCs, 5.0, 0, 0, [1, 1], true)
-    .transform(matFromBasis([0, 1, 0], [0, 0, 1], [1, 0, 0], [rTopOut, 0, Z_TOP + 0.05]));
+  // Bold full-width 0° V-notch across the entire flat top ring of the Collar (CCW polygon! 43.5° walls -> 0 faces >45°!)
+  // plus matching vertical V-tick on the outer skirt!
+  const notchW = 1.4;
+  const notchCs = new CrossSection([[[0, -notchW / TAN44], [notchW, 0], [-notchW, 0]]]);
+  const topNotchLen = (rTopOut - rTopIn) + 2.2;
+  const topNotch = Manifold.extrude(notchCs, topNotchLen)
+    .translate([0, 0, -topNotchLen * 0.5])
+    .transform(matFromBasis([0, 1, 0], [0, 0, 1], [1, 0, 0], [(rTopIn + rTopOut) * 0.5 + 0.2, 0, Z_TOP + 0.05]));
   notchCs.delete();
   const skirtTick = makeVertVTick(wasm, R_COL_OUT, zSkirtBot - 0.1, zChamf, 1.8, 0.9, 0);
   const colCuts = Manifold.union([topNotch, skirtTick]);
@@ -415,7 +503,7 @@ function buildBayonetCageParts(wasm, R, clr) {
   };
 }
 
-function buildOrbAndSplits(wasm, params, puzzle, R) {
+function buildOrbAndSplits(wasm, params, puzzle, R, rTopIn, zTop) {
   const { CrossSection, Manifold } = wasm;
   const clr = params.clearance;
   const orbRaw = Manifold.sphere(R, 48);
@@ -463,8 +551,9 @@ function buildOrbAndSplits(wasm, params, puzzle, R) {
     .transform(M_ex_inv));
   liftCs.delete();
 
-  // Lock Witness Arrow at Start top (points toward Collar's 0° rim notch when Fully Locked!)
-  cuts.push(makeLockEmblemCut(wasm, R, puzzle));
+  // Smart Lock Witness Arrow on unbroken visible copper inside thumb window (points at Collar's 0° notch!)
+  const lockArrow = makeLockEmblemCut(wasm, R, clr, puzzle, rTopIn, zTop);
+  cuts.push(lockArrow.cut);
 
   const cutUnion = Manifold.union(cuts);
   for (const c of cuts) c.delete();
@@ -491,7 +580,11 @@ function buildOrbAndSplits(wasm, params, puzzle, R) {
   sockS.delete();
 
   const clipPrint = makeSnapClip(wasm);
-  return { orbFull, northPrint, southPrint, clipPrint };
+  return {
+    orbFull, northPrint, southPrint, clipPrint,
+    lockArrowClearanceMm: lockArrow.clearanceMm,
+    lockArrowPolarDeg: lockArrow.polarDeg,
+  };
 }
 
 function overlapPair(wasm, a, b) {
@@ -562,7 +655,10 @@ export function buildOrbitalCoreGeometry(wasm, params, puzzle, options = {}) {
     cupAsm, cupShell, pinB, collarAsm, collarShell, pinS,
     Z_CUP_BOT, Z_TOP, R_COL_OUT, R_MID, rTopIn,
   } = buildBayonetCageParts(wasm, R, clr);
-  const { orbFull, northPrint, southPrint, clipPrint } = buildOrbAndSplits(wasm, params, puzzle, R);
+  const {
+    orbFull, northPrint, southPrint, clipPrint,
+    lockArrowClearanceMm, lockArrowPolarDeg,
+  } = buildOrbAndSplits(wasm, params, puzzle, R, rTopIn, Z_TOP);
 
   const cupPrintMf = cupAsm.translate([0, 0, -Z_CUP_BOT]);
   const collarPrintMf = collarAsm.rotate([180, 0, 0]).translate([0, 0, Z_TOP]);
@@ -808,6 +904,8 @@ export function buildOrbitalCoreGeometry(wasm, params, puzzle, options = {}) {
       startTwistBlock,
       backwardsTwistBlock,
       coupledCheats,
+      lockArrowClearanceMm,
+      lockArrowPolarDeg,
       totalGrams: gCup + gCollar + gNorth + gSouth + gClip,
       plateWidthMm: totalW,
       plateDepthMm: totalD,

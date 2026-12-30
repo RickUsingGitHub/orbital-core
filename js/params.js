@@ -2,7 +2,7 @@
  * Orbital Core Studio — Parameters, Modes, Presets, URL Hash & JSON Persistence.
  */
 
-export const APP_VERSION = "2.0.0";
+export const APP_VERSION = "2.0.1";
 
 export const MODES = [
   { id: "classic",   label: "Classic",   desc: "deg ≤ 3", maxDeg: 3 },

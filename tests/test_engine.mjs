@@ -107,6 +107,8 @@ async function main() {
     assert.ok(a.startTwistBlock > 4, `${label} start twist-unlock block too weak: ${a.startTwistBlock}`);
     assert.ok(a.backwardsTwistBlock > 4, `${label} backwards twist-unlock block too weak: ${a.backwardsTwistBlock}`);
     assert.equal(a.coupledCheats, 0, `${label} coupled spin+twist cheats=${a.coupledCheats}`);
+    assert.ok(a.lockArrowClearanceMm >= 3.3, `${label} Lock Arrow too close to groove/seam: ${a.lockArrowClearanceMm.toFixed(2)} mm`);
+    assert.ok(a.lockArrowPolarDeg <= 38, `${label} Lock Arrow outside thumb window: ${a.lockArrowPolarDeg.toFixed(1)}°`);
 
     assert.ok(g.cupShellAsm.verts.length > 0 && g.collarShellAsm.verts.length > 0);
     assert.ok(g.bigPinAsm.verts.length > 0 && g.smallPinAsm.verts.length > 0);
