@@ -132,7 +132,7 @@ function updateStepReadout() {
     tag.textContent = "LOCKED";
     tag.className = "dir-tag";
   } else if (cur >= maxS) {
-    tag.textContent = "LIFT OUT";
+    tag.textContent = "SLIDE OUT";
     tag.className = "dir-tag lift";
   } else {
     const st = state.puzzle.steps[Math.min(cur - 1, state.puzzle.steps.length - 1)];
@@ -150,8 +150,8 @@ function updateReadouts(buildMs = 0) {
   $("build-meta").textContent = `Seed ${state.params.seed} · LVL ${pz.turns}${state.lastSearchInfo} · ${buildMs.toFixed(0)} ms`;
   $("tel-level").textContent = `LVL ${pz.turns} · ${pz.nSpin}S / ${pz.nTilt}T`;
 
-  const locked = a.startLiftBlock > 1.5 && a.backwardsExitBlock > 1.5;
-  $("tel-lock").textContent = locked ? "Z-LOCK ✓" : "CHECK LOCK";
+  const locked = a.startLiftBlock > 8 && a.backwardsExitBlock > 8 && a.minMidStepBlock > 4 && a.startUpBlock > 100 && a.startAwayBlock > 50;
+  $("tel-lock").textContent = locked ? "CAGE LOCK ✓" : "CHECK LOCK";
   $("tel-lock").className = "t-badge " + (locked ? "pass" : "warn");
 
   const ohOk = a.cupClipFacesOver45 === 0;
@@ -185,7 +185,7 @@ function updateReadouts(buildMs = 0) {
     `Est. PLA: <strong>~${a.totalGrams.toFixed(0)} g</strong> · ` +
     `Plate: <strong>${a.plateWidthMm.toFixed(0)}×${a.plateDepthMm.toFixed(0)} mm</strong> (${a.fitsBed ? "fits 256 bed" : "check bed"})`;
 
-  $("moves-fwd").textContent = pz.moves.map((m, i) => `${i + 1}. ${m}`).join("  ·  ") + `  ·  ${pz.moves.length + 1}. Lift Out!`;
+  $("moves-fwd").textContent = pz.moves.map((m, i) => `${i + 1}. ${m}`).join("  ·  ") + `  ·  ${pz.moves.length + 1}. Slide Out!`;
   $("moves-rev").textContent = pz.reverseMoves.map((m, i) => `${i + 1}. ${m}`).join("  ·  ");
 
   try { history.replaceState(null, "", paramsToHash(state.params)); } catch (_) {}
@@ -263,9 +263,12 @@ function renderNerdLiveStats() {
     ["Reachable States", `${pz.reachable} / 60`],
     ["Move Mix", `${pz.nSpin} Spin / ${pz.nTilt} Tilt`],
     ["Dead Ends / Max Deg", `${pz.deadEnds} / deg ≤ ${pz.maxDeg}`],
+    ["C-Hood Exit Axis", "28° (+X/+Z)"],
     ["Pin B Frame", "ψ = 36° (43.6° tilt)"],
     ["Exit-V Narrow Only", pz.exitVIsNarrow ? "YES ✓" : "NO"],
-    ["Z-Lock / Backwards", `${a.startLiftBlock.toFixed(1)} / ${a.backwardsExitBlock.toFixed(1)} mm³`],
+    ["Core / Mid-Turn Lock", `${a.startLiftBlock.toFixed(1)} / ${a.minMidStepBlock.toFixed(1)} mm³`],
+    ["Up / Away Hood Block", `${a.startUpBlock.toFixed(0)} / ${a.startAwayBlock.toFixed(0)} mm³`],
+    ["Backwards Exit Block", `${a.backwardsExitBlock.toFixed(1)} mm³`],
     ["Orb / Cup Ø", `Ø${(g.R * 2).toFixed(0)} / Ø${(g.rCupOut * 2).toFixed(0)} mm`],
   ];
   el.innerHTML = rows.map(([k, v]) => `<div class="nerd-stat"><span>${k}</span><strong>${v}</strong></div>`).join("");

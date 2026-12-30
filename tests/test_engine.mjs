@@ -94,17 +94,32 @@ async function main() {
     }
 
     assert.equal(a.maxPathColl, 0, `${label} path collision ${a.maxPathColl}`);
-    assert.equal(a.maxExitColl, 0, `${label} exit lift collision ${a.maxExitColl}`);
-    assert.ok(a.startLiftBlock > 1.5, `${label} start Z-lock too weak: ${a.startLiftBlock}`);
-    assert.ok(a.backwardsExitBlock > 1.5, `${label} backwards exit not blocked: ${a.backwardsExitBlock}`);
+    assert.equal(a.maxExitColl, 0, `${label} exit slide collision ${a.maxExitColl}`);
+    assert.ok(a.startLiftBlock > 8.0, `${label} start +E_Z lock too weak: ${a.startLiftBlock}`);
+    assert.ok(a.backwardsExitBlock > 8.0, `${label} backwards exit not blocked: ${a.backwardsExitBlock}`);
+    assert.ok(a.minMidStepBlock > 4.0, `${label} mid-turn retention too weak: ${a.minMidStepBlock}`);
+    assert.ok(a.startUpBlock > 150.0, `${label} straight-up C-Hood lock too weak: ${a.startUpBlock}`);
+    assert.ok(a.startAwayBlock > 60.0, `${label} away-from-Pin-S C-Hood lock too weak: ${a.startAwayBlock}`);
     assert.ok(g.cupShellAsm.verts.length > 0 && g.bigPinAsm.verts.length > 0 && g.smallPinAsm.verts.length > 0);
     assert.ok(g.northAsm.verts.length > 0 && g.southAsm.verts.length > 0 && g.clipAsm.verts.length > 0);
+
+    // Verify asymmetric C-Hood Cup and North Dome have >= 7.5 mm gap on the Print Plate
+    let cupMaxX = -Infinity, northMinX = Infinity;
+    for (let i = 0; i < g.printCup.verts.length; i += 3) {
+      cupMaxX = Math.max(cupMaxX, g.printCup.verts[i] + g.plateOffsets.cup[0]);
+    }
+    for (let i = 0; i < g.printNorth.verts.length; i += 3) {
+      northMinX = Math.min(northMinX, g.printNorth.verts[i] + g.plateOffsets.north[0]);
+    }
+    const cupNorthGap = northMinX - cupMaxX;
+    assert.ok(cupNorthGap >= 7.5, `${label} Cup-to-North plate gap too small: ${cupNorthGap.toFixed(2)} mm`);
 
     console.log(
       `   [GEOM OK] ${label.padEnd(10)} Ø${p.orbDia}mm LVL ${String(pz.turns).padEnd(2)} ` +
       `cup/clip=${a.cupClipOverhangDeg.toFixed(1)}° N/S=${a.north.maxOverhangDeg.toFixed(1)}/${a.south.maxOverhangDeg.toFixed(1)}° ` +
       `isl=${a.floatingIslands} coll=${a.maxPathColl.toFixed(4)} ` +
-      `lock=${a.startLiftBlock.toFixed(1)}/${a.backwardsExitBlock.toFixed(1)} mm³ ~${a.totalGrams.toFixed(0)}g`
+      `lock=${a.startLiftBlock.toFixed(1)}/${a.backwardsExitBlock.toFixed(1)} mid=${a.minMidStepBlock.toFixed(1)} ` +
+      `hood=${a.startUpBlock.toFixed(0)}/${a.startAwayBlock.toFixed(0)} mm³ gap=${cupNorthGap.toFixed(1)} ~${a.totalGrams.toFixed(0)}g`
     );
 
     if (label === "astrolabe") {

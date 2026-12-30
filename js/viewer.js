@@ -271,8 +271,9 @@ export class StudioViewer {
 
     const poseOrb = (stepFloat, zBase = zShift) => {
       const pose = getOrbPoseAtStep(this.puzzle, stepFloat);
+      const [ex, ey, ez] = pose.exitVec || [0, 0, pose.liftZ || 0];
       const m4 = new THREE.Matrix4().fromArray(pose.mat);
-      const tr = new THREE.Matrix4().makeTranslation(0, 0, zBase + pose.liftZ);
+      const tr = new THREE.Matrix4().makeTranslation(ex, ey, zBase + ez);
       ms.orbAsmGroup.matrix.multiplyMatrices(tr, m4);
       ms.orbAsmGroup.matrixWorldNeedsUpdate = true;
     };

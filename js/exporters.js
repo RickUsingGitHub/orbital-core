@@ -294,17 +294,17 @@ export function renderSolutionCardCanvas(params, puzzle, audit, drawMapFn) {
     "   it clicks, then press the North Dome straight",
     "   onto the other end (keyed 1.2 mm off-center!).",
     "",
-    "2. Drop in at the Exit Chute (Big Pin deep,",
-    "   Small Pin at the rim slot).",
+    "2. Slide in along the 28° Exit Chute (Big Pin",
+    "   deep, Small Pin at the front rim slot).",
     "",
     "3. Fully Locked: Roll the Orb until the carved",
-    "   arrow sits dead-top pointing at the cup notch.",
+    "   arrow sits dead-top pointing at the rim notch.",
     "",
     "4. Solve blind using 72° spins and tilts until",
-    "   both pins align with the exit chute!",
+    "   the orb slides up-and-forward out of the hood!",
     "",
     `Specs: Ø${params.orbDia.toFixed(0)} mm · ${params.mode} · clr ${params.clearance.toFixed(2)} mm`,
-    `Max overhang: ${audit.maxOverhangDeg.toFixed(1)}° (supports OFF)`,
+    `Cup/Clip overhang: ${audit.cupClipOverhangDeg.toFixed(1)}° (supports OFF)`,
   ];
   ctx.fillStyle = "#334155";
   ctx.font = "500 22px system-ui, sans-serif";
@@ -338,7 +338,7 @@ export function renderSolutionCardCanvas(params, puzzle, audit, drawMapFn) {
   });
   ctx.fillStyle = "#B56A36";
   ctx.font = "700 20px ui-monospace, Consolas, monospace";
-  ctx.fillText(`${puzzle.moves.length + 1}. Lift straight out!`, mx, 740);
+  ctx.fillText(`${puzzle.moves.length + 1}. Slide out toward rim notch!`, mx, 740);
   ctx.restore();
 
   return canvas;

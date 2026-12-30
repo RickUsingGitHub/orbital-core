@@ -29,7 +29,7 @@
           data-tip="Design a 60-state icosahedral 3D spherical rotation maze with a glue-free snap-fit sphere.">
           <img src="./assets/favicon.svg" alt="" width="24" height="24" />
           <div class="brand-text">
-            <div class="brand-name">ORBITAL CORE <span class="brand-ver" id="brand-ver">v1.0.0</span></div>
+            <div class="brand-name">ORBITAL CORE <span class="brand-ver" id="brand-ver">v1.1.0</span></div>
             <div class="brand-sub">3D Sphere Puzzle Studio</div>
           </div>
         </header>
@@ -66,9 +66,9 @@
           <span class="t-badge neutral" id="tel-level"
             data-tip-title="Move Summary" data-tip="LVL = total moves. S = 72° spins around Pin B, T = 72° tilts around Pin S.">LVL —</span>
           <span class="t-badge pass" id="tel-lock"
-            data-tip-title="Vertical Lock" data-tip="The orb stays trapped in the cup until both pins line up with the exit chute.">Z-LOCK ✓</span>
+            data-tip-title="All-Angle Cage Lock" data-tip="The 28° over-equator C-Hood + Pin S core interlock trap the orb in every direction — including mid-turn — until both pins align with the exit chute.">CAGE LOCK ✓</span>
           <span class="t-badge pass" id="tel-overhang"
-            data-tip-title="Cup &amp; Clip Overhang" data-tip="Cup and Snap Clip stay ≤ 44.5° with zero supports.">CUP/CLIP ≤ 44.5°</span>
+            data-tip-title="Cup &amp; Clip Overhang" data-tip="Cup and Snap Clip stay under 45° with zero supports.">CUP/CLIP ≤ 44.6°</span>
           <span class="t-badge pass" id="tel-islands"
             data-tip-title="Print Safety" data-tip="0 means nothing floats in mid-air across all 4 parts.">0 ISLANDS</span>
           <span class="t-badge pass" id="tel-coll"
@@ -76,8 +76,8 @@
         </div>
 
         <div class="hud-bar bottom-hud">
-          <button type="button" class="play-btn" id="btn-play" aria-label="Animate solve"
-            data-tip-title="Play Solution (Space)" data-tip="Animates every 72° spin and tilt plus the final lift-out with X-Ray on.">
+            <button type="button" class="play-btn" id="btn-play" aria-label="Animate solve"
+            data-tip-title="Play Solution (Space)" data-tip="Animates every 72° spin and tilt plus the final 28° slide-out with X-Ray on.">
             <span id="play-icon">▶</span>
           </button>
           <div class="speed-pills" id="speed-pills">
@@ -160,9 +160,9 @@
           </div>
 
           <div class="hint-card">
-            <strong>How to set up &amp; solve:</strong> Drop the snapped orb into the cup at the
-            <b>Exit Chute</b>, then roll it until the carved <b>arrow</b> points straight at the
-            cup's rim notch — that's <b>Fully Locked</b>! Solve blind with 72° spins &amp; tilts until it lifts free.
+            <strong>How to set up &amp; solve:</strong> Slide the snapped orb into the C-Hood cup along the
+            <b>28° Exit Chute</b>, then roll it until the carved <b>arrow</b> points straight at the
+            front rim notch — that's <b>Fully Locked</b>! Solve blind with 72° spins &amp; tilts until it slides forward and free.
           </div>
         </section>
 
@@ -253,7 +253,7 @@
     <div class="modal-card">
       <div class="modal-head">
         <div class="modal-title-row">
-          <h2 id="help-modal-title">Orbital Core Guide <span class="modal-ver" id="modal-ver">v1.0.0</span></h2>
+          <h2 id="help-modal-title">Orbital Core Guide <span class="modal-ver" id="modal-ver">v1.1.0</span></h2>
           <div class="seg-mini modal-tabs" role="tablist">
             <button type="button" class="active" data-htab="quick" role="tab">Quick Help</button>
             <button type="button" data-htab="nerd" role="tab">Nerd Info</button>
@@ -265,14 +265,14 @@
         <div class="modal-pane active" id="hpane-quick">
           <div class="nerd-section">
             <h3>How It Works</h3>
-            <p>A 3D mechanical trackball maze. Inside the slate cradle cup hide two fixed pins — a big pin deep inside and a small pin at the rim. Roll the copper sphere blindly using <b>72° spins and tilts</b> until both pins align with the hidden exit chute and the orb lifts straight out the top.</p>
+            <p>A 3D mechanical trackball maze. Inside the slate C-Hood cradle hide two fixed pins — a big pin deep inside and a small pin at the front rim. Roll the copper sphere blindly using <b>72° spins and tilts</b> until both pins align with the hidden exit chute and the orb slides up-and-forward (28°) out of the hood.</p>
           </div>
           <div class="nerd-section">
             <h3>Glue-Free Snap Clip Assembly</h3>
             <ul class="help-list">
               <li><b>1.</b> Click the flat-printed <b>Snap Clip</b> into the South Dome's keyed slot.</li>
               <li><b>2.</b> Match the North Dome's keyed slot (<code>1.2 mm</code> off-center — only fits one way!) and press the two halves firmly together until flush.</li>
-              <li><b>3.</b> Drop the orb in at the exit chute and tumble until the carved <b>arrow</b> points at the cup's rim notch (<b>Fully Locked</b>).</li>
+              <li><b>3.</b> Slide the orb in at the exit chute (tilted 28° toward the front notch) and tumble until the carved <b>arrow</b> points straight at the rim notch (<b>Fully Locked</b>).</li>
             </ul>
           </div>
           <div class="nerd-section">
@@ -293,8 +293,8 @@
             <p>The puzzle walks on the <b>60 directed adjacent vertex pairs</b> of a regular icosahedron (isomorphic to the alternating group <code>A₅</code>). Because 3D rotations are non-commutative, order matters completely. Zero vertices lie on the <code>z=0</code> equator split plane, keeping the glue-free hemisphere seam completely clean across all pockets.</p>
           </div>
           <div class="nerd-section">
-            <h3>ψ = 36° Symmetry-Break Z-Lock &amp; Poka-Yoke Clip</h3>
-            <p>Rotating deep Pin B by <code>ψ = 36°</code> (half of <code>72°</code>) around rim Pin S sets it at <code>43.64°</code> from vertical (Cup stays <code>≤ 44.5°</code> support-free) and forces straight-up lifting at any non-exit orientation to bisect a solid <code>72°</code> wedge. The double-ended split-tine Snap Clip prints flat (<code>0°</code> overhang, lengthwise layer lines along flexible tines) inside an off-center <code>44.5°</code> gable socket, eliminating glue and preventing <code>180°</code> misassembly.</p>
+            <h3>28° Over-Equator C-Hood &amp; ψ = 36° Core Lock</h3>
+            <p>In a flat-rimmed cup, tilting <code>72°</code> around Pin S momentarily aligns grooves with a vertical exit. Tilting the exit axis <b>28° forward</b> inside an inward-curving <b>over-equator C-Hood</b> stops upward (<code>+Z</code>), backward (<code>−X</code>), and sideways escape physically while shifting Pin S to <code>lat_E = +28°</code> so the solid inner core stays interlocked even <b>mid-turn</b>. Deep Pin B is rotated <code>ψ = 36°</code> around Pin S, keeping the entire Cup and flat-printed Snap Clip below <code>45°</code> overhang (zero supports) and keyed <code>1.2 mm</code> off-center so the halves never misassemble.</p>
           </div>
         </div>
       </div>
